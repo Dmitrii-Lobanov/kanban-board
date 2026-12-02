@@ -585,7 +585,7 @@ describe("KanbanBoard", () => {
     ).toBeInTheDocument();
 
     await act(async () => {
-      request.reject(new Error("Request failed"));
+      request.reject(new ApiError("Invalid placement", 400));
 
       try {
         await request.promise;
@@ -605,6 +605,42 @@ describe("KanbanBoard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       /unable to update the task status/i
     );
+  });
+
+  it("retries a lost move response with the same request and uses the refreshed board", async () => {
+    mockedGetBoards
+      .mockResolvedValueOnce(initialBoards)
+      .mockResolvedValueOnce(createBoardsAfterConflictingMove());
+
+    mockedMoveTask
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        createMovedTaskResponse("task-1", "column-progress", 1)
+      );
+
+    const user = userEvent.setup();
+    await renderBoard();
+
+    const taskCard = getTaskCard(optimisticTaskTitle);
+    expect(taskCard).not.toBeNull();
+
+    await user.click(
+      within(taskCard!).getByRole("button", {
+        name: "Move to In Progress",
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        within(getColumn("Done")).getByRole("heading", {
+          name: optimisticTaskTitle,
+        })
+      ).toBeInTheDocument();
+    });
+
+    expect(mockedMoveTask).toHaveBeenCalledTimes(2);
+    expect(mockedMoveTask.mock.calls[1]).toEqual(mockedMoveTask.mock.calls[0]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("refetches and applies server state after a version conflict", async () => {

@@ -138,17 +138,35 @@ export function useTaskStatusMutation(
         position: destinationPosition,
       });
 
+      const request = {
+        columnId: destinationColumnId,
+        beforeTaskId,
+        expectedMoveRevision: task.moveRevision,
+        operationId: crypto.randomUUID(),
+      };
+      let retried = false;
+
       try {
-        const movedTask = await moveTask(
-          taskId,
-          {
-            columnId: destinationColumnId,
-            beforeTaskId,
-            expectedMoveRevision: task.moveRevision,
-            operationId: crypto.randomUUID(),
-          },
-          await getToken()
+        const token = await getToken();
+        const movedTask = await moveTask(taskId, request, token).catch(
+          async (error: unknown) => {
+            if (
+              error instanceof ApiError &&
+              error.status < 500 &&
+              error.status !== 408
+            ) {
+              throw error;
+            }
+
+            retried = true;
+            return moveTask(taskId, request, token);
+          }
         );
+
+        if (retried) {
+          await queryClient.invalidateQueries({ queryKey: boardsQueryKey });
+          return;
+        }
 
         setConfirmedTasks(currentTasks =>
           movePersistedTask(
@@ -168,15 +186,18 @@ export function useTaskStatusMutation(
           )
         );
       } catch (error) {
+        const conflict = error instanceof ApiError && error.status === 409;
+
         setTaskErrors(currentErrors => ({
           ...currentErrors,
-          [taskId]:
-            error instanceof ApiError && error.status === 409
+          [taskId]: retried
+            ? "Couldn't confirm whether the move was saved. Check the refreshed board before moving the card again."
+            : conflict
               ? "This task changed elsewhere. The board has been refreshed."
               : "Unable to update the task status. Please try again.",
         }));
 
-        if (error instanceof ApiError && error.status === 409) {
+        if (retried || conflict) {
           await queryClient.invalidateQueries({ queryKey: boardsQueryKey });
         }
       } finally {
