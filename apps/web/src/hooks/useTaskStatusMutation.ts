@@ -1,13 +1,7 @@
 import type { PlaceTaskRequest } from "@kanban-board/contracts";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  useEffect,
-  useOptimistic,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { ApiError } from "../api/api-error";
 import { moveTask } from "../api/tasks";
 import type { PersistedTask, TaskStatus } from "../domain/task";
@@ -49,6 +43,8 @@ export function useTaskStatusMutation(
   const queryClient = useQueryClient();
   const [confirmedTasks, setConfirmedTasks] =
     useState<PersistedTask[]>(initialTasks);
+  const [previousInitialTasks, setPreviousInitialTasks] =
+    useState(initialTasks);
 
   const [pendingTaskIds, setPendingTaskIds] = useState(() => new Set<string>());
 
@@ -60,9 +56,10 @@ export function useTaskStatusMutation(
   const pendingTaskIdsRef = useRef(new Set<string>());
   const [, startTransition] = useTransition();
 
-  useEffect(() => {
+  if (initialTasks !== previousInitialTasks) {
+    setPreviousInitialTasks(initialTasks);
     setConfirmedTasks(initialTasks);
-  }, [initialTasks]);
+  }
 
   const [optimisticTasks, updateOptimisticTask] = useOptimistic(
     confirmedTasks,

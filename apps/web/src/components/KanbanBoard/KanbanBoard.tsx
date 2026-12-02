@@ -184,6 +184,29 @@ function BoardContent({
 export function KanbanBoard() {
   const boardsQuery = useBoards();
 
+  const board = boardsQuery.data?.[0];
+  const initialTasks = useMemo<PersistedTask[]>(
+    () =>
+      board?.columns.flatMap(column =>
+        column.tasks.map(task => ({
+          id: task.id,
+          title: task.title,
+          assignee:
+            task.assignee?.displayName ?? task.assignee?.email ?? "Unassigned",
+          assigneeId: task.assignee?.id ?? null,
+          description: task.description,
+          priority: task.priority,
+          status: column.key,
+          columnId: column.id,
+          position: task.position,
+          version: task.version,
+          moveRevision: task.moveRevision,
+          fieldRevisions: task.fieldRevisions,
+        }))
+      ) ?? [],
+    [board]
+  );
+
   if (boardsQuery.isPending) {
     return <div>Loading board…</div>;
   }
@@ -192,29 +215,9 @@ export function KanbanBoard() {
     return <div>Failed to load the board.</div>;
   }
 
-  const board = boardsQuery.data?.[0];
-
   if (!board) {
     return <div>No boards found.</div>;
   }
-
-  const initialTasks: PersistedTask[] = board.columns.flatMap(column =>
-    column.tasks.map(task => ({
-      id: task.id,
-      title: task.title,
-      assignee:
-        task.assignee?.displayName ?? task.assignee?.email ?? "Unassigned",
-      assigneeId: task.assignee?.id ?? null,
-      description: task.description,
-      priority: task.priority,
-      status: column.key,
-      columnId: task.columnId,
-      position: task.position,
-      version: task.version,
-      moveRevision: task.moveRevision,
-      fieldRevisions: task.fieldRevisions,
-    }))
-  );
 
   const todoColumn = board.columns.find(column => column.key === "todo");
   const inProgressColumn = board.columns.find(
