@@ -1,3 +1,4 @@
+import type { PlaceTaskRequest } from "@kanban-board/contracts";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,12 +21,18 @@ interface OptimisticTaskUpdate {
   position: number;
 }
 
+type UnconfirmedMoves = Partial<
+  Record<string, { title: string; request: PlaceTaskRequest }>
+>;
+
 type TaskErrors = Record<string, string | undefined>;
 
 interface UseTaskStatusMutationResult {
   tasks: PersistedTask[];
   pendingTaskIds: ReadonlySet<string>;
   taskErrors: TaskErrors;
+  unconfirmedMoves: UnconfirmedMoves;
+  retryUnconfirmedMove: (taskId: string) => void;
   changeTaskStatus: (
     taskId: string,
     nextStatus: TaskStatus,
@@ -45,6 +52,9 @@ export function useTaskStatusMutation(
   const [pendingTaskIds, setPendingTaskIds] = useState(() => new Set<string>());
 
   const [taskErrors, setTaskErrors] = useState<TaskErrors>({});
+  const [unconfirmedMoves, setUnconfirmedMoves] = useState<UnconfirmedMoves>(
+    {}
+  );
 
   const pendingTaskIdsRef = useRef(new Set<string>());
   const [, startTransition] = useTransition();
@@ -97,7 +107,8 @@ export function useTaskStatusMutation(
     if (
       !task ||
       beforeTaskId === taskId ||
-      pendingTaskIdsRef.current.has(taskId)
+      pendingTaskIdsRef.current.has(taskId) ||
+      unconfirmedMoves[taskId] !== undefined
     ) {
       return;
     }
@@ -186,20 +197,53 @@ export function useTaskStatusMutation(
           )
         );
       } catch (error) {
+        if (retried) {
+          setUnconfirmedMoves(currentMoves => ({
+            ...currentMoves,
+            [taskId]: { title: task.title, request },
+          }));
+          return;
+        }
+
         const conflict = error instanceof ApiError && error.status === 409;
 
         setTaskErrors(currentErrors => ({
           ...currentErrors,
-          [taskId]: retried
-            ? "Couldn't confirm whether the move was saved. Check the refreshed board before moving the card again."
-            : conflict
-              ? "This task changed elsewhere. The board has been refreshed."
-              : "Unable to update the task status. Please try again.",
+          [taskId]: conflict
+            ? "This task changed elsewhere. The board has been refreshed."
+            : "Unable to update the task status. Please try again.",
         }));
 
-        if (retried || conflict) {
+        if (conflict) {
           await queryClient.invalidateQueries({ queryKey: boardsQueryKey });
         }
+      } finally {
+        clearTaskPending(taskId);
+      }
+    });
+  };
+
+  const retryUnconfirmedMove = (taskId: string) => {
+    const move = unconfirmedMoves[taskId];
+
+    if (!move || pendingTaskIdsRef.current.has(taskId)) {
+      return;
+    }
+
+    markTaskPending(taskId);
+
+    startTransition(async () => {
+      try {
+        await moveTask(taskId, move.request, await getToken());
+        await queryClient.invalidateQueries({ queryKey: boardsQueryKey });
+
+        setUnconfirmedMoves(currentMoves => {
+          const nextMoves = { ...currentMoves };
+          delete nextMoves[taskId];
+          return nextMoves;
+        });
+      } catch {
+        // Keep the original request available for another recovery attempt.
       } finally {
         clearTaskPending(taskId);
       }
@@ -211,5 +255,7 @@ export function useTaskStatusMutation(
     pendingTaskIds,
     taskErrors,
     changeTaskStatus,
+    unconfirmedMoves,
+    retryUnconfirmedMove,
   };
 }

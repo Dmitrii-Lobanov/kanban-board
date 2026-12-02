@@ -47,8 +47,14 @@ function BoardContent({
   const createTaskMutation = useCreateTaskMutation();
   const deleteTaskMutation = useDeleteTaskMutation();
   const updateTaskMutation = useUpdateTaskMutation();
-  const { tasks, pendingTaskIds, taskErrors, changeTaskStatus } =
-    useTaskStatusMutation(initialTasks, columnIdsByStatus);
+  const {
+    tasks,
+    pendingTaskIds,
+    taskErrors,
+    changeTaskStatus,
+    unconfirmedMoves,
+    retryUnconfirmedMove,
+  } = useTaskStatusMutation(initialTasks, columnIdsByStatus);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -118,6 +124,21 @@ function BoardContent({
       />
 
       <div className={styles.board}>
+        {Object.entries(unconfirmedMoves).map(([taskId, move]) =>
+          move ? (
+            <div key={taskId}>
+              <p role="status">Couldn’t confirm the move for {move.title}.</p>
+              <button
+                type="button"
+                disabled={pendingTaskIds.has(taskId)}
+                onClick={() => retryUnconfirmedMove(taskId)}
+              >
+                Retry move for {move.title}
+              </button>
+            </div>
+          ) : null
+        )}
+
         {columns.map(column => (
           <KanbanBoardColumn
             key={column.status}
@@ -159,11 +180,11 @@ export function KanbanBoard() {
     return <div>Loading board…</div>;
   }
 
-  if (boardsQuery.isError) {
+  if (boardsQuery.isError && !boardsQuery.data) {
     return <div>Failed to load the board.</div>;
   }
 
-  const board = boardsQuery.data[0];
+  const board = boardsQuery.data?.[0];
 
   if (!board) {
     return <div>No boards found.</div>;

@@ -643,6 +643,52 @@ describe("KanbanBoard", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("recovers an unconfirmed move with the original request", async () => {
+    mockedGetBoards
+      .mockResolvedValueOnce(initialBoards)
+      .mockResolvedValueOnce(createBoardsAfterConflictingMove());
+
+    mockedMoveTask
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        createMovedTaskResponse("task-1", "column-progress", 1)
+      );
+
+    const user = userEvent.setup();
+    await renderBoard();
+
+    await user.click(
+      within(getTaskCard(optimisticTaskTitle)!).getByRole("button", {
+        name: "Move to In Progress",
+      })
+    );
+
+    const retryButtonName = `Retry move for ${optimisticTaskTitle}`;
+    const retryButton = await screen.findByRole("button", {
+      name: retryButtonName,
+    });
+
+    expect(mockedMoveTask).toHaveBeenCalledTimes(2);
+    await user.click(retryButton);
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: retryButtonName })
+      ).not.toBeInTheDocument();
+    });
+
+    expect(mockedMoveTask).toHaveBeenCalledTimes(3);
+    expect(mockedMoveTask.mock.calls[2]?.slice(0, 2)).toEqual(
+      mockedMoveTask.mock.calls[0]?.slice(0, 2)
+    );
+    expect(
+      within(getColumn("Done")).getByRole("heading", {
+        name: optimisticTaskTitle,
+      })
+    ).toBeInTheDocument();
+  });
+
   it("refetches and applies server state after a version conflict", async () => {
     mockedGetBoards
       .mockResolvedValueOnce(initialBoards)
