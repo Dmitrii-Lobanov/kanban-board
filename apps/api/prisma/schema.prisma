@@ -123,3 +123,13 @@ model Task {
   @@index([columnId])
   @@index([assigneeId])
 }
+
+model TaskMoveReceipt {
+  userId      String
+  operationId String
+  request     String
+  response    String
+  createdAt   DateTime @default(now())
+
+  @@id([userId, operationId])
+}

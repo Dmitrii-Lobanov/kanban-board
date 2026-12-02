@@ -484,6 +484,7 @@ describe("KanbanBoard", () => {
         columnId: "column-progress",
         beforeTaskId: null,
         expectedMoveRevision: 1,
+        operationId: expect.any(String),
       },
       "test-token"
     );
@@ -551,6 +552,7 @@ describe("KanbanBoard", () => {
           columnId: "column-progress",
           beforeTaskId: "task-4",
           expectedMoveRevision: 1,
+          operationId: expect.any(String),
         },
         "test-token"
       );

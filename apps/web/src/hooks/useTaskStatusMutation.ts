@@ -145,6 +145,7 @@ export function useTaskStatusMutation(
             columnId: destinationColumnId,
             beforeTaskId,
             expectedMoveRevision: task.moveRevision,
+            operationId: crypto.randomUUID(),
           },
           await getToken()
         );

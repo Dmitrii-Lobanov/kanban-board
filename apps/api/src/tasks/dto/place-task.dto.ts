@@ -2,6 +2,7 @@ import type { PlaceTaskRequest } from '@kanban-board/contracts';
 import {
   IsInt,
   IsString,
+  IsUUID,
   Matches,
   Max,
   Min,
@@ -21,5 +22,7 @@ export class PlaceTaskDto implements PlaceTaskRequest {
   @IsInt()
   @Min(1)
   @Max(2_147_483_647)
-  expectedMoveRevision!: number;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsUUID('4')
+  operationId?: string;
 }

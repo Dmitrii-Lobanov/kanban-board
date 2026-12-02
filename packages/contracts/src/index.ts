@@ -33,6 +33,7 @@ export type PlaceTaskRequest = {
   columnId: string;
   beforeTaskId: string | null;
   expectedMoveRevision: number;
+  operationId?: string;
 };
 
 export type CreateTaskRequest = {

@@ -303,6 +303,46 @@ describe('shared board access', () => {
     assertBoardInvariants(board);
   });
 
+  it('replays a committed move and rejects reuse of its ID for a different move', async () => {
+    const f = currentFixture();
+    const [card] = f.tasks;
+    const request = {
+      operationId: '4bf5ab86-11a1-4d2e-a86a-44bd5a65f68a',
+      columnId: f.columns.done.id,
+      beforeTaskId: null,
+      expectedMoveRevision: card.moveRevision,
+    };
+
+    try {
+      const first = await tasks.moveTask(f.alice.id, card.id, request);
+      expect(first.moveRevision).toBe(card.moveRevision + 1);
+
+      const freshService = new TasksService(prisma);
+      await expect(
+        freshService.moveTask(f.alice.id, card.id, request),
+      ).resolves.toEqual(first);
+
+      await expect(
+        freshService.moveTask(f.alice.id, card.id, {
+          ...request,
+          columnId: f.columns.todo.id,
+        }),
+      ).rejects.toThrow(
+        'This operation ID was already used for a different move.',
+      );
+
+      const saved = await prisma.task.findUniqueOrThrow({
+        where: { id: card.id },
+      });
+      expect(saved.columnId).toBe(request.columnId);
+      expect(saved.moveRevision).toBe(first.moveRevision);
+    } finally {
+      await prisma.taskMoveReceipt.deleteMany({
+        where: { userId: f.alice.id, operationId: request.operationId },
+      });
+    }
+  });
+
   it('places a card before its anchor and rejects a stale move revision', async () => {
     const f = currentFixture();
     const [card, neighbor, anchor] = f.tasks;

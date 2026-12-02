@@ -370,6 +370,43 @@ export class TasksService {
               throw new NotFoundException('Task not found.');
             }
 
+            const receipt =
+              'expectedMoveRevision' in dto && dto.operationId
+                ? {
+                    userId,
+                    operationId: dto.operationId,
+                    request: JSON.stringify({
+                      taskId,
+                      columnId: dto.columnId,
+                      beforeTaskId: dto.beforeTaskId,
+                      expectedMoveRevision: dto.expectedMoveRevision,
+                    }),
+                  }
+                : undefined;
+
+            if (receipt) {
+              const previous = await transaction.taskMoveReceipt.findUnique({
+                where: {
+                  userId_operationId: {
+                    userId: receipt.userId,
+                    operationId: receipt.operationId,
+                  },
+                },
+              });
+
+              if (previous) {
+                if (previous.request !== receipt.request) {
+                  throw new ConflictException(
+                    'This operation ID was already used for a different move.',
+                  );
+                }
+
+                return JSON.parse(previous.response) as ReturnType<
+                  typeof mapTaskResponse
+                >;
+              }
+            }
+
             const revisionCondition =
               'expectedMoveRevision' in dto
                 ? { moveRevision: dto.expectedMoveRevision }
@@ -464,7 +501,7 @@ export class TasksService {
               );
             }
 
-            return transaction.task.update({
+            const updatedTask = await transaction.task.update({
               where: { id: task.id },
               data: {
                 columnId: dto.columnId,
@@ -472,11 +509,23 @@ export class TasksService {
               },
               include: { assignee: true },
             });
+            const response = mapTaskResponse(updatedTask);
+
+            if (receipt) {
+              await transaction.taskMoveReceipt.create({
+                data: {
+                  ...receipt,
+                  response: JSON.stringify(response),
+                },
+              });
+            }
+
+            return response;
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
 
-        return mapTaskResponse(movedTask);
+        return movedTask;
       } catch (error) {
         if (!this.isRetryableOrderingConflict(error)) {
           throw error;
