@@ -689,6 +689,34 @@ describe("KanbanBoard", () => {
     ).toBeInTheDocument();
   });
 
+  it("clears an unconfirmed move without sending another request", async () => {
+    mockedMoveTask
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    const user = userEvent.setup();
+    await renderBoard();
+
+    await user.click(
+      within(getTaskCard(optimisticTaskTitle)!).getByRole("button", {
+        name: "Move to In Progress",
+      })
+    );
+
+    const stopButton = await screen.findByRole("button", {
+      name: `Stop retrying move for ${optimisticTaskTitle}`,
+    });
+
+    await user.click(stopButton);
+
+    expect(
+      screen.queryByRole("button", {
+        name: `Retry move for ${optimisticTaskTitle}`,
+      })
+    ).not.toBeInTheDocument();
+    expect(mockedMoveTask).toHaveBeenCalledTimes(2);
+  });
+
   it("refetches and applies server state after a version conflict", async () => {
     mockedGetBoards
       .mockResolvedValueOnce(initialBoards)

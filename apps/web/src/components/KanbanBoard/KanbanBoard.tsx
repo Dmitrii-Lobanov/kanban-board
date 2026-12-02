@@ -54,6 +54,7 @@ function BoardContent({
     changeTaskStatus,
     unconfirmedMoves,
     retryUnconfirmedMove,
+    stopRetryingMove,
   } = useTaskStatusMutation(initialTasks, columnIdsByStatus);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -123,22 +124,29 @@ function BoardContent({
         onAssigneeFilterChange={setAssigneeFilter}
       />
 
-      <div className={styles.board}>
-        {Object.entries(unconfirmedMoves).map(([taskId, move]) =>
-          move ? (
-            <div key={taskId}>
-              <p role="status">Couldn’t confirm the move for {move.title}.</p>
-              <button
-                type="button"
-                disabled={pendingTaskIds.has(taskId)}
-                onClick={() => retryUnconfirmedMove(taskId)}
-              >
-                Retry move for {move.title}
-              </button>
-            </div>
-          ) : null
-        )}
+      {Object.entries(unconfirmedMoves).map(([taskId, move]) =>
+        move ? (
+          <div key={taskId}>
+            <p role="status">Couldn’t confirm the move for {move.title}.</p>
+            <button
+              type="button"
+              disabled={pendingTaskIds.has(taskId)}
+              onClick={() => retryUnconfirmedMove(taskId)}
+            >
+              Retry move for {move.title}
+            </button>
+            <button
+              type="button"
+              disabled={pendingTaskIds.has(taskId)}
+              onClick={() => stopRetryingMove(taskId)}
+            >
+              Stop retrying move for {move.title}
+            </button>
+          </div>
+        ) : null
+      )}
 
+      <div className={styles.board}>
         {columns.map(column => (
           <KanbanBoardColumn
             key={column.status}

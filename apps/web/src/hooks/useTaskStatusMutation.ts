@@ -33,6 +33,7 @@ interface UseTaskStatusMutationResult {
   taskErrors: TaskErrors;
   unconfirmedMoves: UnconfirmedMoves;
   retryUnconfirmedMove: (taskId: string) => void;
+  stopRetryingMove: (taskId: string) => void;
   changeTaskStatus: (
     taskId: string,
     nextStatus: TaskStatus,
@@ -250,6 +251,18 @@ export function useTaskStatusMutation(
     });
   };
 
+  const stopRetryingMove = (taskId: string) => {
+    if (pendingTaskIdsRef.current.has(taskId)) {
+      return;
+    }
+
+    setUnconfirmedMoves(currentMoves => {
+      const nextMoves = { ...currentMoves };
+      delete nextMoves[taskId];
+      return nextMoves;
+    });
+  };
+
   return {
     tasks: optimisticTasks,
     pendingTaskIds,
@@ -257,5 +270,6 @@ export function useTaskStatusMutation(
     changeTaskStatus,
     unconfirmedMoves,
     retryUnconfirmedMove,
+    stopRetryingMove,
   };
 }
