@@ -261,7 +261,7 @@ describe("KanbanBoard", () => {
     mockedUpdateTask.mockReset();
   });
 
-  it("refreshes the board when the change feed reports a newer revision", async () => {
+  it("refreshes the board when the SSE stream reports a newer revision", async () => {
     mockedGetBoards.mockResolvedValueOnce(initialBoards).mockResolvedValueOnce(
       createBoardsAfterConflictingMove().map(board => ({
         ...board,

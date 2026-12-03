@@ -198,17 +198,15 @@ TEST_DATABASE_URL='postgresql://kanban:kanban@localhost:5434/kanban_test?schema=
 
 Deployment secrets are configured in the hosting dashboards and are not stored in this repository.
 
-Production SSE is disabled by default. The current Vercel API function has a
-30-second limit, and the SSE handler is designed to close each connection
-after 55 seconds. With SSE disabled, the board loads normally and automatic
-remote updates are disabled.
+Production SSE runs through the same-origin Vercel API under `/api`.
+The function has a 60-second limit. The stream closes after 55 seconds
+and the browser reconnects automatically.
 
-To enable SSE on a persistent API host, apply the database migrations and
-set `BOARD_STREAM_DATABASE_URL` if the main database connection uses a
-transaction pooler. The listener needs a PostgreSQL connection that supports
-session-level `LISTEN`. Allow the deployed frontend origin in
-`CLERK_AUTHORIZED_PARTIES`, then rebuild the frontend with `VITE_API_URL`
-pointing to the API host and `VITE_BOARD_SSE=true`.
+Apply the `20261203070000_notify_board_changes` migration to the
+production database before enabling SSE. In Vercel's Production
+environment, set `BOARD_STREAM_DATABASE_URL` to the direct connection
+URL for that database and set `VITE_BOARD_SSE=true`. Redeploy after
+saving the variables so the frontend build picks up the flag.
 
 ## Further improvements
 
