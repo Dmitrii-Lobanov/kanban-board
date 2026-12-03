@@ -71,14 +71,16 @@ model WorkspaceMember {
 }
 
 model Board {
-  id          String    @id @default(cuid())
-  title       String
-  position    Int
-  workspaceId String
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  columns     Column[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id             String        @id @default(cuid())
+  title          String
+  position       Int
+  workspaceId    String
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  columns        Column[]
+  changeRevision Int           @default(0)
+  changes        BoardChange[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@unique([workspaceId, position])
   @@index([workspaceId])
@@ -132,4 +134,20 @@ model TaskMoveReceipt {
   createdAt   DateTime @default(now())
 
   @@id([userId, operationId])
+}
+
+model BoardChange {
+  boardId     String
+  revision    Int
+  kind        BoardChangeKind
+  taskId      String
+  operationId String?
+  createdAt   DateTime        @default(now())
+  board       Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, revision])
+}
+
+enum BoardChangeKind {
+  TASK_MOVED
 }

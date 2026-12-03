@@ -336,6 +336,20 @@ describe('shared board access', () => {
       });
       expect(saved.columnId).toBe(request.columnId);
       expect(saved.moveRevision).toBe(first.moveRevision);
+
+      const board = await prisma.board.findUniqueOrThrow({
+        where: { id: f.board.id },
+        include: { changes: true },
+      });
+
+      expect(board.changeRevision).toBe(1);
+      expect(board.changes).toHaveLength(1);
+      expect(board.changes[0]).toMatchObject({
+        revision: 1,
+        kind: 'TASK_MOVED',
+        taskId: card.id,
+        operationId: request.operationId,
+      });
     } finally {
       await prisma.taskMoveReceipt.deleteMany({
         where: { userId: f.alice.id, operationId: request.operationId },

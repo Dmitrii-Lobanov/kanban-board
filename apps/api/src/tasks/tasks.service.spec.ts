@@ -57,6 +57,25 @@ describe('TasksService', () => {
     prisma = new PrismaService();
     service = new TasksService(prisma);
 
+    jest.spyOn(prisma.board, 'update').mockResolvedValue({
+      id: 'board-1',
+      title: 'Board',
+      position: 0,
+      workspaceId: 'workspace-1',
+      changeRevision: 1,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+
+    jest.spyOn(prisma.boardChange, 'create').mockResolvedValue({
+      boardId: 'board-1',
+      revision: 1,
+      kind: 'TASK_MOVED',
+      taskId: 'task-1',
+      operationId: null,
+      createdAt: timestamp,
+    });
+
     jest
       .spyOn(prisma, '$transaction')
       .mockImplementation(async (callback) => callback(prisma));
@@ -295,7 +314,7 @@ describe('TasksService', () => {
           },
         },
       },
-      select: { id: true },
+      select: { id: true, boardId: true },
     });
   });
 

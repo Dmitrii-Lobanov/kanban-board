@@ -430,7 +430,7 @@ export class TasksService {
                   columns: { some: { id: task.columnId } },
                 },
               },
-              select: { id: true },
+              select: { id: true, boardId: true },
             });
 
             if (!destinationColumn) {
@@ -509,7 +509,24 @@ export class TasksService {
               },
               include: { assignee: true },
             });
+
             const response = mapTaskResponse(updatedTask);
+
+            const board = await transaction.board.update({
+              where: { id: destinationColumn.boardId },
+              data: { changeRevision: { increment: 1 } },
+              select: { changeRevision: true },
+            });
+
+            await transaction.boardChange.create({
+              data: {
+                boardId: destinationColumn.boardId,
+                revision: board.changeRevision,
+                kind: 'TASK_MOVED',
+                taskId: task.id,
+                operationId: receipt?.operationId ?? null,
+              },
+            });
 
             if (receipt) {
               await transaction.taskMoveReceipt.create({
