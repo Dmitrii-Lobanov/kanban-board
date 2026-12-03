@@ -261,6 +261,38 @@ describe("KanbanBoard", () => {
     mockedUpdateTask.mockReset();
   });
 
+  it("catches up from the latest snapshot after the SSE connection drops", async () => {
+    mockedGetBoards.mockResolvedValueOnce(initialBoards).mockResolvedValueOnce(
+      createBoardsAfterConflictingMove().map(board => ({
+        ...board,
+        changeRevision: 1,
+      }))
+    );
+
+    mockedSubscribe
+      .mockRejectedValueOnce(new TypeError("Connection lost"))
+      .mockImplementationOnce(async (_boardId, _token, _signal, onRevision) => {
+        await onRevision(1);
+      });
+
+    await renderBoard();
+
+    await waitFor(
+      () => {
+        expect(
+          within(getColumn("Done")).getByRole("heading", {
+            name: optimisticTaskTitle,
+          })
+        ).toBeInTheDocument();
+      },
+      { timeout: 4_000 }
+    );
+
+    expect(mockedSubscribe).toHaveBeenCalledTimes(2);
+    expect(mockedGetBoards).toHaveBeenCalledTimes(2);
+    expect(mockedMoveTask).not.toHaveBeenCalled();
+  }, 10_000);
+
   it("refreshes the board when the SSE stream reports a newer revision", async () => {
     mockedGetBoards.mockResolvedValueOnce(initialBoards).mockResolvedValueOnce(
       createBoardsAfterConflictingMove().map(board => ({
