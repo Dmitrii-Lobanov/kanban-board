@@ -6,7 +6,7 @@
   "outputDirectory": "apps/web/dist",
   "functions": {
     "api/handler.ts": {
-      "maxDuration": 30
+      "maxDuration": 60
     }
   },
   "rewrites": [
