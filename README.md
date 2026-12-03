@@ -144,6 +144,17 @@ npm run dev:web
 
 Open http://localhost:5173. The API health endpoint is available at http://localhost:3000/health.
 
+### Verify live board updates
+
+Local development enables Server-Sent Events (SSE). The
+`notify_board_changes` migration installs the PostgreSQL trigger that
+notifies the API when a board change commits.
+
+1. Open the same board in two signed-in browser windows.
+2. Move a card in the first window. It should move in the second without a reload.
+3. Set the second window offline in DevTools, move another card in the first,
+   then bring the second back online. It should catch up after reconnecting.
+
 ## Verification
 
 Run the standard local quality gate:
@@ -186,6 +197,18 @@ TEST_DATABASE_URL='postgresql://kanban:kanban@localhost:5434/kanban_test?schema=
 - The portfolio demo uses matching Clerk development keys in the Vercel frontend and API function; a custom-domain deployment can switch to Clerk production keys without application code changes.
 
 Deployment secrets are configured in the hosting dashboards and are not stored in this repository.
+
+Production SSE is disabled by default. The current Vercel API function has a
+30-second limit, and the SSE handler is designed to close each connection
+after 55 seconds. With SSE disabled, the board loads normally and automatic
+remote updates are disabled.
+
+To enable SSE on a persistent API host, apply the database migrations and
+set `BOARD_STREAM_DATABASE_URL` if the main database connection uses a
+transaction pooler. The listener needs a PostgreSQL connection that supports
+session-level `LISTEN`. Allow the deployed frontend origin in
+`CLERK_AUTHORIZED_PARTIES`, then rebuild the frontend with `VITE_API_URL`
+pointing to the API host and `VITE_BOARD_SSE=true`.
 
 ## Further improvements
 

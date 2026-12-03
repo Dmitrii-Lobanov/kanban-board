@@ -98,12 +98,18 @@ The application implements:
 - Throughput limits must be measured rather than assumed.
 - Recovery behavior adds client and server complexity.
 
+## Live update transport
+
+Use Server-Sent Events for board revision announcements. The client sends
+mutations through REST and fetches a board snapshot when the announced
+revision is newer than its loaded snapshot. On reconnect, the stream sends
+the current revision so the client can recover missed updates.
+
 ## Decisions deferred
 
 - Locking strategy and transaction isolation.
 - Field-revision storage.
 - Board-revision allocation.
-- SSE versus WebSockets.
 - Change-log and operation-outcome retention.
 - Production hosting for synchronization connections.
 
