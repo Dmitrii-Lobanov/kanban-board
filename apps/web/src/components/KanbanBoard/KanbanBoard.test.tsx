@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardResponse, TaskResponse } from "@kanban-board/contracts";
 import { ApiError } from "../../api/api-error";
-import { getBoards, hasBoardChanges } from "../../api/boards";
+import { getBoards, subscribeToBoardRevisions } from "../../api/boards";
 import { createTask, deleteTask, moveTask, updateTask } from "../../api/tasks";
 import { KanbanBoard } from "./KanbanBoard";
 
@@ -42,7 +42,7 @@ vi.mock("../../api/tasks", () => ({
 
 vi.mock("../../api/boards", () => ({
   getBoards: vi.fn(),
-  hasBoardChanges: vi.fn(),
+  subscribeToBoardRevisions: vi.fn(),
 }));
 
 const initialBoards: BoardResponse[] = [
@@ -137,7 +137,7 @@ const initialBoards: BoardResponse[] = [
 ];
 
 const mockedGetBoards = vi.mocked(getBoards);
-const mockedHasBoardChanges = vi.mocked(hasBoardChanges);
+const mockedSubscribe = vi.mocked(subscribeToBoardRevisions);
 const mockedCreateTask = vi.mocked(createTask);
 const mockedDeleteTask = vi.mocked(deleteTask);
 const mockedMoveTask = vi.mocked(moveTask);
@@ -253,8 +253,8 @@ describe("KanbanBoard", () => {
   beforeEach(() => {
     mockedGetBoards.mockReset();
     mockedGetBoards.mockResolvedValue(initialBoards);
-    mockedHasBoardChanges.mockReset();
-    mockedHasBoardChanges.mockResolvedValue(false);
+    mockedSubscribe.mockReset();
+    mockedSubscribe.mockResolvedValue(undefined);
     mockedCreateTask.mockReset();
     mockedDeleteTask.mockReset();
     mockedMoveTask.mockReset();
@@ -268,7 +268,9 @@ describe("KanbanBoard", () => {
         changeRevision: 1,
       }))
     );
-    mockedHasBoardChanges.mockResolvedValueOnce(true);
+    mockedSubscribe.mockImplementationOnce(
+      async (_boardId, _token, _signal, onRevision) => onRevision(1)
+    );
 
     await renderBoard();
 
@@ -280,11 +282,12 @@ describe("KanbanBoard", () => {
       ).toBeInTheDocument();
     });
 
-    expect(mockedHasBoardChanges.mock.calls[0]?.slice(0, 3)).toEqual([
+    expect(mockedSubscribe).toHaveBeenCalledWith(
       initialBoards[0].id,
-      0,
       "test-token",
-    ]);
+      expect.any(AbortSignal),
+      expect.any(Function)
+    );
     expect(mockedMoveTask).not.toHaveBeenCalled();
   });
 

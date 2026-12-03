@@ -1,5 +1,6 @@
-import { apiRequest } from "./client";
+import { apiRequest, apiUrl } from "./client";
 import type { BoardDto, ColumnDto, ColumnKey, TaskDto } from "./boards.types";
+import { ApiError } from "./api-error";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -170,21 +171,64 @@ export async function getBoards(token?: string | null): Promise<BoardDto[]> {
   return response.map(parseBoard);
 }
 
-export async function hasBoardChanges(
+export async function subscribeToBoardRevisions(
   boardId: string,
-  after: number,
-  token: string | null,
-  signal: AbortSignal
-): Promise<boolean> {
-  const response = await apiRequest(
-    `/boards/${encodeURIComponent(boardId)}/changes?after=${after}`,
-    { signal },
-    token
+  token: string,
+  signal: AbortSignal,
+  onRevision: (revision: number) => Promise<void>
+): Promise<void> {
+  const response = await fetch(
+    `${apiUrl}/boards/${encodeURIComponent(boardId)}/events`,
+    {
+      headers: {
+        Accept: "text/event-stream",
+        Authorization: `Bearer ${token}`,
+      },
+      signal,
+    }
   );
 
-  if (!isRecord(response) || !Array.isArray(response.changes)) {
-    throw new Error("Invalid board changes response.");
+  if (!response.ok) {
+    throw new ApiError("Could not open board stream.", response.status);
   }
 
-  return response.changes.length > 0;
+  if (
+    !response.body ||
+    !response.headers.get("content-type")?.startsWith("text/event-stream")
+  ) {
+    throw new Error("Expected a board event stream.");
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) {
+        return;
+      }
+
+      buffer += value;
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? "";
+
+      for (const frame of frames) {
+        const lines = frame.split(/\r?\n/);
+        if (!lines.includes("event: board-revision")) {
+          continue;
+        }
+
+        const data = lines.find(line => line.startsWith("data: "));
+        const revision = Number(data?.slice(6));
+
+        if (Number.isSafeInteger(revision) && revision >= 0) {
+          await onRevision(revision);
+        }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }

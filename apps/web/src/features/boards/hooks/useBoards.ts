@@ -1,15 +1,13 @@
 import { useAuth } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent } from "react";
 import { ApiError } from "../../../api/api-error";
-import { getBoards, hasBoardChanges } from "../../../api/boards";
+import { getBoards, subscribeToBoardRevisions } from "../../../api/boards";
 
 export const boardsQueryKey = ["boards"] as const;
 
-const boardChangesInterval = 5_000;
-
-function isBoardAccessError(error: unknown): boolean {
-  return error instanceof ApiError && [401, 403, 404].includes(error.status);
-}
+const streamEnabled =
+  !import.meta.env.PROD || import.meta.env.VITE_BOARD_SSE === "true";
 
 export function useBoards() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -21,46 +19,70 @@ export function useBoards() {
     queryFn: async () => getBoards(await getToken()),
     enabled: canLoadBoards,
   });
-
   const boardId = boardsQuery.data?.[0]?.id;
+  const readToken = useEffectEvent(() => getToken());
 
-  useQuery({
-    queryKey: ["board-changes", boardId],
-    enabled: canLoadBoards && boardId !== undefined,
-    retry: false,
-    refetchInterval: query =>
-      isBoardAccessError(query.state.error) ? false : boardChangesInterval,
-    refetchOnReconnect: query => !isBoardAccessError(query.state.error),
-    refetchOnWindowFocus: query => !isBoardAccessError(query.state.error),
-    queryFn: async ({ signal }) => {
-      const token = await getToken();
+  useEffect(() => {
+    if (!streamEnabled || !canLoadBoards || !boardId) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    const refreshIfBehind = async (revision: number) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+
       const boards =
         queryClient.getQueryData<Awaited<ReturnType<typeof getBoards>>>(
           boardsQueryKey
         );
-      const board = boards?.find(candidate => candidate.id === boardId);
+      const current = boards?.find(board => board.id === boardId);
 
-      if (!board || signal.aborted) {
-        return null;
-      }
-
-      const changed = await hasBoardChanges(
-        board.id,
-        board.changeRevision,
-        token,
-        signal
-      );
-
-      if (changed && !signal.aborted) {
+      if (current && current.changeRevision < revision) {
         await queryClient.invalidateQueries(
           { queryKey: boardsQueryKey, exact: true },
-          { cancelRefetch: false }
+          { throwOnError: true }
         );
       }
+    };
 
-      return changed;
-    },
-  });
+    const connect = async () => {
+      try {
+        const token = await readToken();
+        if (!token || controller.signal.aborted) {
+          return;
+        }
+
+        await subscribeToBoardRevisions(
+          boardId,
+          token,
+          controller.signal,
+          refreshIfBehind
+        );
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          [401, 403, 404].includes(error.status)
+        ) {
+          return;
+        }
+      }
+
+      if (!controller.signal.aborted) {
+        retry = setTimeout(() => void connect(), 2_000);
+      }
+    };
+
+    void connect();
+
+    return () => {
+      controller.abort();
+      clearTimeout(retry);
+    };
+  }, [boardId, canLoadBoards, queryClient]);
 
   return boardsQuery;
 }

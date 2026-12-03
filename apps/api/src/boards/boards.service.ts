@@ -101,4 +101,20 @@ export class BoardsService {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
+
+  async readRevision(userId: string, boardId: string): Promise<number> {
+    const board = await this.prisma.board.findFirst({
+      where: {
+        id: boardId,
+        workspace: { members: { some: { userId } } },
+      },
+      select: { changeRevision: true },
+    });
+
+    if (!board) {
+      throw new NotFoundException('Board not found.');
+    }
+
+    return board.changeRevision;
+  }
 }

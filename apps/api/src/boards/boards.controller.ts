@@ -4,12 +4,14 @@ import {
   Get,
   Param,
   Query,
+  Sse,
   UseGuards,
 } from '@nestjs/common';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { CurrentUserId } from '../auth/current-user-id.decorator';
 import { BoardsService } from './boards.service';
+import { streamBoardRevisions } from './board-change-stream';
 
 @Controller('boards')
 @UseGuards(ClerkAuthGuard)
@@ -39,5 +41,17 @@ export class BoardsController {
     }
 
     return this.boardsService.findChanges(userId, boardId, cursor);
+  }
+
+  @Sse(':boardId/events')
+  async events(
+    @CurrentUserId() userId: string,
+    @Param('boardId') boardId: string,
+  ) {
+    await this.boardsService.readRevision(userId, boardId);
+
+    return streamBoardRevisions(boardId, () =>
+      this.boardsService.readRevision(userId, boardId),
+    );
   }
 }
