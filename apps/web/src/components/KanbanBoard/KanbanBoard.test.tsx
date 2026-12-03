@@ -520,6 +520,56 @@ describe("KanbanBoard", () => {
     });
   });
 
+  it("keeps a newer board snapshot when an older move response arrives", async () => {
+    const request = createDeferredPromise<TaskResponse>();
+    mockedMoveTask.mockReturnValueOnce(request.promise);
+
+    const user = userEvent.setup();
+    const { queryClient } = await renderBoard();
+
+    await user.click(
+      within(getTaskCard(optimisticTaskTitle)!).getByRole("button", {
+        name: "Move to In Progress",
+      })
+    );
+
+    await waitFor(() => {
+      expect(mockedMoveTask).toHaveBeenCalledTimes(1);
+    });
+
+    mockedGetBoards.mockResolvedValue(
+      createBoardsAfterConflictingMove().map(board => ({
+        ...board,
+        changeRevision: 2,
+        columns: board.columns.map(column => ({
+          ...column,
+          tasks: column.tasks.map(task =>
+            task.id === "task-1"
+              ? { ...task, version: 3, moveRevision: 3 }
+              : task
+          ),
+        })),
+      }))
+    );
+
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["boards"] });
+    });
+
+    await act(async () => {
+      request.resolve(createMovedTaskResponse("task-1", "column-progress", 1));
+      await request.promise;
+    });
+
+    await waitFor(() => {
+      expect(
+        within(getColumn("Done")).getByRole("heading", {
+          name: optimisticTaskTitle,
+        })
+      ).toBeInTheDocument();
+    });
+  });
+
   it("moves a task optimistically before the API request completes", async () => {
     const request = createDeferredPromise<TaskResponse>();
 

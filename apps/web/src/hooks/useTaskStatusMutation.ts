@@ -177,8 +177,14 @@ export function useTaskStatusMutation(
           return;
         }
 
-        setConfirmedTasks(currentTasks =>
-          movePersistedTask(
+        setConfirmedTasks(currentTasks => {
+          const confirmed = currentTasks.find(current => current.id === taskId);
+
+          if (!confirmed || confirmed.moveRevision >= movedTask.moveRevision) {
+            return currentTasks;
+          }
+
+          return movePersistedTask(
             currentTasks,
             taskId,
             nextStatus,
@@ -188,12 +194,12 @@ export function useTaskStatusMutation(
             currentTask.id === taskId
               ? {
                   ...currentTask,
-                  version: movedTask.version,
+                  version: Math.max(currentTask.version, movedTask.version),
                   moveRevision: movedTask.moveRevision,
                 }
               : currentTask
-          )
-        );
+          );
+        });
       } catch (error) {
         if (retried) {
           setUnconfirmedMoves(currentMoves => ({
