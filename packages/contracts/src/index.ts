@@ -96,6 +96,7 @@ export type BoardResponse = {
   title: string;
   position: number;
   workspaceId: string;
+  changeRevision: number;
   createdAt: string;
   updatedAt: string;
   columns: ColumnResponse[];

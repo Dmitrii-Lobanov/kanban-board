@@ -17,6 +17,7 @@ describe('mapBoardResponse', () => {
       title: 'Product Development',
       position: 0,
       workspaceId: 'workspace-1',
+      changeRevision: 0,
       createdAt: timestamp,
       updatedAt: timestamp,
       workspace: {

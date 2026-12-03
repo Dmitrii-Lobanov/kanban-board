@@ -95,6 +95,45 @@ describe('shared board access', () => {
     },
   );
 
+  it('returns changes after a snapshot revision only to board members', async () => {
+    const f = currentFixture();
+    const [snapshot] = await boards.findAll(f.alice.id);
+
+    const created = await tasks.createTask(f.bob.id, {
+      columnId: f.columns.todo.id,
+      title: 'Created after the snapshot',
+    });
+
+    const revision = snapshot.changeRevision + 1;
+
+    await expect(
+      boards.findChanges(f.alice.id, f.board.id, snapshot.changeRevision),
+    ).resolves.toEqual({
+      changes: [
+        {
+          revision,
+          kind: 'TASK_CREATED',
+          taskId: created.id,
+          operationId: null,
+        },
+      ],
+      nextAfter: revision,
+      hasMore: false,
+    });
+
+    await expect(
+      boards.findChanges(f.alice.id, f.board.id, revision),
+    ).resolves.toEqual({
+      changes: [],
+      nextAfter: revision,
+      hasMore: false,
+    });
+
+    await expect(
+      boards.findChanges(f.outsider.id, f.board.id, snapshot.changeRevision),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('hides the board from the outsider', async () => {
     const f = currentFixture();
 

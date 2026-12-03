@@ -86,6 +86,7 @@ export function mapBoardResponse(
     title: board.title,
     position: board.position,
     workspaceId: board.workspaceId,
+    changeRevision: board.changeRevision,
     createdAt: board.createdAt.toISOString(),
     updatedAt: board.updatedAt.toISOString(),
     members: board.workspace.members.map(({ user }) => mapMemberResponse(user)),

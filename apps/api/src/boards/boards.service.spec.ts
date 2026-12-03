@@ -8,6 +8,10 @@ describe('BoardsService', () => {
   beforeEach(() => {
     prisma = new PrismaService();
     service = new BoardsService(prisma);
+
+    jest
+      .spyOn(prisma, '$transaction')
+      .mockImplementation(async (callback) => callback(prisma));
   });
 
   afterEach(() => {

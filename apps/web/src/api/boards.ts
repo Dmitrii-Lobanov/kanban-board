@@ -152,6 +152,7 @@ function parseBoard(value: unknown): BoardDto {
     title: readString(value, "title"),
     position: readNumber(value, "position"),
     workspaceId: readString(value, "workspaceId"),
+    changeRevision: readNumber(value, "changeRevision"),
     createdAt: readString(value, "createdAt"),
     updatedAt: readString(value, "updatedAt"),
     members: value.members.map(parseMember),
