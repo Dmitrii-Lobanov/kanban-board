@@ -150,4 +150,7 @@ model BoardChange {
 
 enum BoardChangeKind {
   TASK_MOVED
+  TASK_CREATED
+  TASK_UPDATED
+  TASK_DELETED
 }

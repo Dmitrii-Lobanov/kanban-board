@@ -11,6 +11,7 @@ import {
   Prisma,
   TaskPriority,
   WorkspaceRole,
+  type BoardChangeKind,
   type Prisma as PrismaTypes,
 } from '@prisma/client';
 
@@ -55,7 +56,11 @@ export class TasksService {
                   },
                 },
               },
-              select: { id: true, board: { select: { workspaceId: true } } },
+              select: {
+                id: true,
+                boardId: true,
+                board: { select: { workspaceId: true } },
+              },
             });
 
             if (!column) {
@@ -72,7 +77,7 @@ export class TasksService {
               column.board.workspaceId,
             );
 
-            return transaction.task.create({
+            const created = await transaction.task.create({
               data: {
                 title: dto.title.trim(),
                 description: dto.description?.trim() || null,
@@ -83,6 +88,15 @@ export class TasksService {
               },
               include: { assignee: true },
             });
+
+            await this.appendBoardChange(
+              transaction,
+              column.boardId,
+              created.id,
+              'TASK_CREATED',
+            );
+
+            return created;
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
@@ -136,6 +150,7 @@ export class TasksService {
             columnId: true,
             position: true,
             version: true,
+            column: { select: { boardId: true } },
           },
         });
 
@@ -174,74 +189,99 @@ export class TasksService {
             data: { position: taskToShift.position - 1 },
           });
         }
+
+        await this.appendBoardChange(
+          transaction,
+          task.column.boardId,
+          task.id,
+          'TASK_DELETED',
+        );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   }
 
   async updateTask(userId: string, taskId: string, dto: UpdateTaskDto) {
-    const task = await this.prisma.task.findFirst({
-      where: {
-        id: taskId,
-        column: {
-          board: {
-            workspace: {
-              members: {
-                some: {
-                  userId,
-                  role: { in: [WorkspaceRole.OWNER, WorkspaceRole.MEMBER] },
+    return this.prisma.$transaction(async (transaction) => {
+      const task = await transaction.task.findFirst({
+        where: {
+          id: taskId,
+          column: {
+            board: {
+              workspace: {
+                members: {
+                  some: {
+                    userId,
+                    role: { in: [WorkspaceRole.OWNER, WorkspaceRole.MEMBER] },
+                  },
                 },
               },
             },
           },
         },
-      },
-      select: {
-        id: true,
-        version: true,
-        column: { select: { board: { select: { workspaceId: true } } } },
-      },
+        select: {
+          id: true,
+          version: true,
+          column: {
+            select: {
+              boardId: true,
+              board: { select: { workspaceId: true } },
+            },
+          },
+        },
+      });
+
+      if (!task) {
+        throw new NotFoundException('Task not found.');
+      }
+
+      if (task.version !== dto.expectedVersion) {
+        throw new ConflictException(
+          'Task has been modified by another client.',
+        );
+      }
+
+      await this.assertWorkspaceAssignee(
+        transaction,
+        dto.assigneeId,
+        task.column.board.workspaceId,
+      );
+
+      const update = await transaction.task.updateMany({
+        where: { id: task.id, version: dto.expectedVersion },
+        data: {
+          title: dto.title.trim(),
+          titleRevision: { increment: 1 },
+          description: dto.description?.trim() || null,
+          descriptionRevision: { increment: 1 },
+          priority: dto.priority,
+          priorityRevision: { increment: 1 },
+          assigneeId: dto.assigneeId ?? null,
+          assigneeRevision: { increment: 1 },
+          version: { increment: 1 },
+        },
+      });
+
+      if (update.count !== 1) {
+        throw new ConflictException(
+          'Task has been modified by another client.',
+        );
+      }
+
+      const updatedTask = await transaction.task.findUniqueOrThrow({
+        where: { id: task.id },
+        include: { assignee: true },
+      });
+
+      await this.appendBoardChange(
+        transaction,
+        task.column.boardId,
+        task.id,
+        'TASK_UPDATED',
+      );
+
+      return mapTaskResponse(updatedTask);
     });
-
-    if (!task) {
-      throw new NotFoundException('Task not found.');
-    }
-
-    if (task.version !== dto.expectedVersion) {
-      throw new ConflictException('Task has been modified by another client.');
-    }
-
-    await this.assertWorkspaceAssignee(
-      this.prisma,
-      dto.assigneeId,
-      task.column.board.workspaceId,
-    );
-
-    const update = await this.prisma.task.updateMany({
-      where: { id: task.id, version: dto.expectedVersion },
-      data: {
-        title: dto.title.trim(),
-        titleRevision: { increment: 1 },
-        description: dto.description?.trim() || null,
-        descriptionRevision: { increment: 1 },
-        priority: dto.priority,
-        priorityRevision: { increment: 1 },
-        assigneeId: dto.assigneeId ?? null,
-        assigneeRevision: { increment: 1 },
-        version: { increment: 1 },
-      },
-    });
-
-    if (update.count !== 1) {
-      throw new ConflictException('Task has been modified by another client.');
-    }
-
-    const updatedTask = await this.prisma.task.findUniqueOrThrow({
-      where: { id: task.id },
-      include: { assignee: true },
-    });
-
-    return mapTaskResponse(updatedTask);
   }
 
   async editTask(userId: string, taskId: string, { changes }: EditTaskRequest) {
@@ -266,7 +306,9 @@ export class TasksService {
         where: writableTask,
         select: {
           id: true,
-          column: { select: { board: { select: { workspaceId: true } } } },
+          column: {
+            select: { boardId: true, board: { select: { workspaceId: true } } },
+          },
         },
       });
 
@@ -325,6 +367,13 @@ export class TasksService {
         where: { id: task.id },
         include: { assignee: true },
       });
+
+      await this.appendBoardChange(
+        transaction,
+        task.column.boardId,
+        task.id,
+        'TASK_UPDATED',
+      );
 
       return mapTaskResponse(saved);
     });
@@ -512,21 +561,13 @@ export class TasksService {
 
             const response = mapTaskResponse(updatedTask);
 
-            const board = await transaction.board.update({
-              where: { id: destinationColumn.boardId },
-              data: { changeRevision: { increment: 1 } },
-              select: { changeRevision: true },
-            });
-
-            await transaction.boardChange.create({
-              data: {
-                boardId: destinationColumn.boardId,
-                revision: board.changeRevision,
-                kind: 'TASK_MOVED',
-                taskId: task.id,
-                operationId: receipt?.operationId ?? null,
-              },
-            });
+            await this.appendBoardChange(
+              transaction,
+              destinationColumn.boardId,
+              task.id,
+              'TASK_MOVED',
+              receipt?.operationId,
+            );
 
             if (receipt) {
               await transaction.taskMoveReceipt.create({
@@ -555,6 +596,30 @@ export class TasksService {
         }
       }
     }
+  }
+
+  private async appendBoardChange(
+    transaction: TransactionClient,
+    boardId: string,
+    taskId: string,
+    kind: BoardChangeKind,
+    operationId: string | null = null,
+  ): Promise<void> {
+    const board = await transaction.board.update({
+      where: { id: boardId },
+      data: { changeRevision: { increment: 1 } },
+      select: { changeRevision: true },
+    });
+
+    await transaction.boardChange.create({
+      data: {
+        boardId,
+        revision: board.changeRevision,
+        kind,
+        taskId,
+        operationId,
+      },
+    });
   }
 
   private async moveWithinColumn(

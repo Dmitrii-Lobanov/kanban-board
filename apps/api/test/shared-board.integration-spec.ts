@@ -357,6 +357,63 @@ describe('shared board access', () => {
     }
   });
 
+  it('records committed card changes in order and skips rejected edits', async () => {
+    const f = currentFixture();
+    const created = await tasks.createTask(f.alice.id, {
+      columnId: f.columns.todo.id,
+      title: 'Card with a change history',
+    });
+
+    const edited = await tasks.editTask(f.bob.id, created.id, {
+      changes: {
+        title: {
+          value: 'Edited title',
+          expectedRevision: created.fieldRevisions.title,
+        },
+      },
+    });
+
+    await expect(
+      tasks.editTask(f.alice.id, created.id, {
+        changes: {
+          title: {
+            value: 'Stale title',
+            expectedRevision: created.fieldRevisions.title,
+          },
+        },
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const updated = await tasks.updateTask(f.alice.id, created.id, {
+      title: 'Edited through the legacy route',
+      priority: 'MEDIUM',
+      expectedVersion: edited.version,
+    });
+
+    await tasks.deleteTask(f.bob.id, created.id, {
+      expectedVersion: updated.version,
+    });
+
+    const board = await prisma.board.findUniqueOrThrow({
+      where: { id: f.board.id },
+      include: { changes: { orderBy: { revision: 'asc' } } },
+    });
+
+    expect(board.changeRevision).toBe(4);
+    expect(
+      board.changes.map(({ revision, kind, taskId }) => [
+        revision,
+        kind,
+        taskId,
+      ]),
+    ).toEqual([
+      [1, 'TASK_CREATED', created.id],
+      [2, 'TASK_UPDATED', created.id],
+      [3, 'TASK_UPDATED', created.id],
+      [4, 'TASK_DELETED', created.id],
+    ]);
+  });
+
   it('places a card before its anchor and rejects a stale move revision', async () => {
     const f = currentFixture();
     const [card, neighbor, anchor] = f.tasks;

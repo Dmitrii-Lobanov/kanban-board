@@ -96,6 +96,7 @@ describe('TasksService', () => {
       .spyOn(prisma.column, 'findFirst')
       .mockResolvedValue({
         id: 'column-destination',
+        boardId: 'board-1',
         board: { workspaceId: 'workspace-1' },
       });
     jest.spyOn(prisma.task, 'count').mockResolvedValue(2);
@@ -147,7 +148,7 @@ describe('TasksService', () => {
     jest.spyOn(prisma.task, 'findFirst').mockResolvedValue({
       id: 'task-1',
       version: 3,
-      column: { board: { workspaceId: 'workspace-1' } },
+      column: { boardId: 'board-1', board: { workspaceId: 'workspace-1' } },
     });
     const updateMany = jest
       .spyOn(prisma.task, 'updateMany')
@@ -207,9 +208,10 @@ describe('TasksService', () => {
   });
 
   it('deletes a task and closes the position gap', async () => {
-    jest
-      .spyOn(prisma.task, 'findFirst')
-      .mockResolvedValue(createTask({ position: 1, version: 3 }));
+    jest.spyOn(prisma.task, 'findFirst').mockResolvedValue({
+      ...createTask({ position: 1, version: 3 }),
+      column: { boardId: 'board-1' },
+    });
     const deleteMany = jest
       .spyOn(prisma.task, 'deleteMany')
       .mockResolvedValue({ count: 1 });
