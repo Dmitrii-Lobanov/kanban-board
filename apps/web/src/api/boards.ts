@@ -169,3 +169,22 @@ export async function getBoards(token?: string | null): Promise<BoardDto[]> {
 
   return response.map(parseBoard);
 }
+
+export async function hasBoardChanges(
+  boardId: string,
+  after: number,
+  token: string | null,
+  signal: AbortSignal
+): Promise<boolean> {
+  const response = await apiRequest(
+    `/boards/${encodeURIComponent(boardId)}/changes?after=${after}`,
+    { signal },
+    token
+  );
+
+  if (!isRecord(response) || !Array.isArray(response.changes)) {
+    throw new Error("Invalid board changes response.");
+  }
+
+  return response.changes.length > 0;
+}
