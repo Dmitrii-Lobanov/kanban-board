@@ -5,11 +5,12 @@ import { Observable, concatMap, merge, takeUntil, timer } from 'rxjs';
 export function streamBoardRevisions(
   boardId: string,
   readRevision: () => Promise<number>,
+  connectionString = process.env.BOARD_STREAM_DATABASE_URL ??
+    process.env.DATABASE_URL,
 ): Observable<MessageEvent> {
   const revisions = new Observable<number>((subscriber) => {
     const client = new Client({
-      connectionString:
-        process.env.BOARD_STREAM_DATABASE_URL ?? process.env.DATABASE_URL,
+      connectionString,
       connectionTimeoutMillis: 5_000,
     });
     let reading = false;

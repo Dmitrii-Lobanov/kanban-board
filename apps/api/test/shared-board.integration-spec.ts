@@ -1,6 +1,15 @@
 /// <reference types="jest" />
 
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  concatMap,
+  filter,
+  firstValueFrom,
+  take,
+  timeout,
+  toArray,
+} from 'rxjs';
+import { streamBoardRevisions } from '../src/boards/board-change-stream';
 import { BoardsService } from '../src/boards/boards.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { TasksService } from '../src/tasks/tasks.service';
@@ -94,6 +103,43 @@ describe('shared board access', () => {
       expect(saved.columnId).toBe(f.columns.progress.id);
     },
   );
+
+  it('emits a new board revision after another member commits a move', async () => {
+    const f = currentFixture();
+    const card = f.tasks[0];
+    const initialRevision = f.board.changeRevision;
+
+    const revisions = await firstValueFrom(
+      streamBoardRevisions(
+        f.board.id,
+        () => boards.readRevision(f.alice.id, f.board.id),
+        testDatabaseUrl,
+      ).pipe(
+        filter((event) => event.type === 'board-revision'),
+        take(2),
+        concatMap(async (event, index) => {
+          if (index === 0) {
+            expect(event.data).toBe(String(initialRevision));
+
+            await tasks.moveTask(f.bob.id, card.id, {
+              columnId: f.columns.progress.id,
+              position: 0,
+              expectedVersion: card.version,
+            });
+          }
+
+          return event.data;
+        }),
+        toArray(),
+        timeout(8_000),
+      ),
+    );
+
+    expect(revisions).toEqual([
+      String(initialRevision),
+      String(initialRevision + 1),
+    ]);
+  }, 12_000);
 
   it('returns changes after a snapshot revision only to board members', async () => {
     const f = currentFixture();
