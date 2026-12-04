@@ -37,13 +37,22 @@
 
 .liveStatus {
   margin: 0 0 1rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid #d8ddff;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e9b949;
+  border-inline-start: 4px solid #b45309;
   border-radius: 0.65rem;
-  background: #f8faff;
-  color: #344054;
-  font-size: 0.85rem;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 0.95rem;
+  font-weight: 700;
   line-height: 1.5;
+}
+
+.liveStatus[data-state="unavailable"] {
+  border-color: #f4a7a3;
+  border-inline-start-color: #b42318;
+  background: #fff1f0;
+  color: #912018;
 }
 
 .recoveredDraft {

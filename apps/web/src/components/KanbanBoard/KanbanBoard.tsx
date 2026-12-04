@@ -317,7 +317,7 @@ export function KanbanBoard() {
       </header>
 
       {liveStatus !== "quiet" && (
-        <p className={styles.liveStatus} role="status">
+        <p className={styles.liveStatus} data-state={liveStatus} role="status">
           {liveStatus === "reconnecting"
             ? "Reconnecting to live updates. The board may be out of date."
             : "Live updates are unavailable. Reload the board to try again."}
