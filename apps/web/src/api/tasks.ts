@@ -8,6 +8,14 @@ import type {
 import { parseTaskResponse } from "./boards";
 import { apiRequest } from "./client";
 
+const simulateLostMoveResponse =
+  import.meta.env.DEV &&
+  new URLSearchParams(window.location.search).get("demo") ===
+    "lost-move-response";
+
+let simulatedMoveId: string | undefined;
+let hiddenMoveResponses = 0;
+
 export async function deleteTask(
   taskId: string,
   request: DeleteTaskRequest,
@@ -50,7 +58,18 @@ export async function moveTask(
     token
   );
 
-  return parseTaskResponse(response);
+  const task = parseTaskResponse(response);
+
+  if (simulateLostMoveResponse && request.operationId) {
+    simulatedMoveId ??= request.operationId;
+
+    if (request.operationId === simulatedMoveId && hiddenMoveResponses < 2) {
+      hiddenMoveResponses += 1;
+      throw new TypeError("Demo: move response lost after commit.");
+    }
+  }
+
+  return task;
 }
 
 export async function updateTask(
