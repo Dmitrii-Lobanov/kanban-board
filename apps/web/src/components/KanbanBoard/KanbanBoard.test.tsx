@@ -496,6 +496,59 @@ describe("KanbanBoard", () => {
     );
   });
 
+  it("keeps an unsaved draft when a remote move and deletion arrive", async () => {
+    const user = userEvent.setup();
+    const { queryClient } = await renderBoard();
+
+    const card = getTaskCard(optimisticTaskTitle)!;
+    await user.click(within(card).getByRole("button", { name: "Edit" }));
+    const title = within(card).getByLabelText("Title");
+    await user.clear(title);
+    await user.type(title, "Alice's unsaved title");
+
+    const movedBoards = createBoardsAfterConflictingMove();
+    mockedGetBoards.mockResolvedValue(movedBoards);
+
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["boards"] });
+    });
+
+    expect(
+      await within(getColumn("Done")).findByLabelText("Title")
+    ).toHaveValue("Alice's unsaved title");
+
+    mockedGetBoards.mockResolvedValue(
+      movedBoards.map(board => ({
+        ...board,
+        columns: board.columns.map(column => ({
+          ...column,
+          tasks: column.tasks.filter(task => task.id !== "task-1"),
+        })),
+      }))
+    );
+
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["boards"] });
+    });
+
+    const recovered = await screen.findByRole("region", {
+      name: "Unsaved draft",
+    });
+
+    expect(within(recovered).getByLabelText("Draft title")).toHaveValue(
+      "Alice's unsaved title"
+    );
+    expect(mockedUpdateTask).not.toHaveBeenCalled();
+
+    await user.click(
+      within(recovered).getByRole("button", { name: "Discard draft" })
+    );
+
+    expect(
+      screen.queryByRole("region", { name: "Unsaved draft" })
+    ).not.toBeInTheDocument();
+  });
+
   it("requires confirmation before deleting a versioned task", async () => {
     mockedDeleteTask.mockResolvedValueOnce();
     const user = userEvent.setup();

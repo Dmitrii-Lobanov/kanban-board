@@ -8,8 +8,12 @@ import { useDeleteTaskMutation } from "../../hooks/useDeleteTaskMutation";
 import { useTaskStatusMutation } from "../../hooks/useTaskStatusMutation";
 import { useUpdateTaskMutation } from "../../hooks/useUpdateTaskMutation";
 import { KanbanBoardColumn } from "../KanbanBoardColumn";
-import { TaskFilters } from "../TaskFilters";
 import styles from "./KanbanBoard.module.css";
+import {
+  TaskEditDraftsContext,
+  type TaskEditDraft,
+} from "../TaskCard/taskEditDrafts";
+import { TaskFilters } from "../TaskFilters";
 
 interface ColumnConfiguration {
   status: TaskStatus;
@@ -59,6 +63,41 @@ function BoardContent({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [drafts, setDrafts] = useState<Partial<Record<string, TaskEditDraft>>>(
+    {}
+  );
+
+  const draftActions = {
+    drafts,
+    openDraft(task: PersistedTask) {
+      setDrafts(current => ({
+        ...current,
+        [task.id]: {
+          baseline: task,
+          title: task.title,
+          description: task.description ?? "",
+          priority: task.priority,
+          assigneeId: task.assigneeId ?? "",
+          isSaving: false,
+        },
+      }));
+    },
+    updateDraft(taskId: string, changes: Partial<TaskEditDraft>) {
+      setDrafts(current => {
+        const draft = current[taskId];
+        return draft
+          ? { ...current, [taskId]: { ...draft, ...changes } }
+          : current;
+      });
+    },
+    discardDraft(taskId: string) {
+      setDrafts(current => {
+        const next = { ...current };
+        delete next[taskId];
+        return next;
+      });
+    },
+  };
 
   const assignees = useMemo(
     () =>
@@ -116,67 +155,111 @@ function BoardContent({
 
   return (
     <>
-      <TaskFilters
-        searchQuery={searchQuery}
-        assigneeFilter={assigneeFilter}
-        assignees={assignees}
-        onSearchQueryChange={setSearchQuery}
-        onAssigneeFilterChange={setAssigneeFilter}
-      />
+      <TaskEditDraftsContext.Provider value={draftActions}>
+        <TaskFilters
+          searchQuery={searchQuery}
+          assigneeFilter={assigneeFilter}
+          assignees={assignees}
+          onSearchQueryChange={setSearchQuery}
+          onAssigneeFilterChange={setAssigneeFilter}
+        />
 
-      {Object.entries(unconfirmedMoves).map(([taskId, move]) =>
-        move ? (
-          <div key={taskId}>
-            <p role="status">Couldn’t confirm the move for {move.title}.</p>
-            <button
-              type="button"
-              disabled={pendingTaskIds.has(taskId)}
-              onClick={() => retryUnconfirmedMove(taskId)}
-            >
-              Retry move for {move.title}
-            </button>
-            <button
-              type="button"
-              disabled={pendingTaskIds.has(taskId)}
-              onClick={() => stopRetryingMove(taskId)}
-            >
-              Stop retrying move for {move.title}
-            </button>
-          </div>
-        ) : null
-      )}
+        {Object.entries(unconfirmedMoves).map(([taskId, move]) =>
+          move ? (
+            <div key={taskId}>
+              <p role="status">Couldn’t confirm the move for {move.title}.</p>
+              <button
+                type="button"
+                disabled={pendingTaskIds.has(taskId)}
+                onClick={() => retryUnconfirmedMove(taskId)}
+              >
+                Retry move for {move.title}
+              </button>
+              <button
+                type="button"
+                disabled={pendingTaskIds.has(taskId)}
+                onClick={() => stopRetryingMove(taskId)}
+              >
+                Stop retrying move for {move.title}
+              </button>
+            </div>
+          ) : null
+        )}
 
-      <div className={styles.board}>
-        {columns.map(column => (
-          <KanbanBoardColumn
-            key={column.status}
-            title={column.title}
-            status={column.status}
-            tasks={tasksByStatus[column.status]}
-            pendingTaskIds={pendingTaskIds}
-            taskErrors={taskErrors}
-            members={members}
-            onCreateTask={async request => {
-              await createTaskMutation.mutateAsync({
-                ...request,
-                columnId: columnIdsByStatus[column.status],
-              });
-            }}
-            onDeleteTask={async (taskId, expectedVersion) => {
-              await deleteTaskMutation.mutateAsync({
-                taskId,
-                request: { expectedVersion },
-              });
-            }}
-            onUpdateTask={async (taskId, request) => {
-              await updateTaskMutation.mutateAsync({ taskId, request });
-            }}
-            onStatusChange={changeTaskStatus}
-            onDragStart={handleDragStart}
-            onDropTask={handleDropTask}
-          />
-        ))}
-      </div>
+        {Object.entries(drafts).map(([taskId, draft]) => {
+          if (
+            !draft ||
+            draft.isSaving ||
+            initialTasks.some(task => task.id === taskId)
+          ) {
+            return null;
+          }
+
+          return (
+            <section key={taskId} aria-label="Unsaved draft">
+              <p role="status">
+                {draft.baseline.title} was removed from the board. Your draft is
+                still available to copy.
+              </p>
+              <label>
+                Draft title
+                <input readOnly value={draft.title} />
+              </label>
+              <label>
+                Draft description
+                <textarea readOnly value={draft.description} />
+              </label>
+              <p>
+                Priority: {draft.priority}. Assignee:{" "}
+                {members.find(member => member.id === draft.assigneeId)
+                  ?.displayName ||
+                  members.find(member => member.id === draft.assigneeId)
+                    ?.email ||
+                  draft.assigneeId ||
+                  "Unassigned"}
+              </p>
+              <button
+                type="button"
+                onClick={() => draftActions.discardDraft(taskId)}
+              >
+                Discard draft
+              </button>
+            </section>
+          );
+        })}
+
+        <div className={styles.board}>
+          {columns.map(column => (
+            <KanbanBoardColumn
+              key={column.status}
+              title={column.title}
+              status={column.status}
+              tasks={tasksByStatus[column.status]}
+              pendingTaskIds={pendingTaskIds}
+              taskErrors={taskErrors}
+              members={members}
+              onCreateTask={async request => {
+                await createTaskMutation.mutateAsync({
+                  ...request,
+                  columnId: columnIdsByStatus[column.status],
+                });
+              }}
+              onDeleteTask={async (taskId, expectedVersion) => {
+                await deleteTaskMutation.mutateAsync({
+                  taskId,
+                  request: { expectedVersion },
+                });
+              }}
+              onUpdateTask={async (taskId, request) => {
+                await updateTaskMutation.mutateAsync({ taskId, request });
+              }}
+              onStatusChange={changeTaskStatus}
+              onDragStart={handleDragStart}
+              onDropTask={handleDropTask}
+            />
+          ))}
+        </div>
+      </TaskEditDraftsContext.Provider>
     </>
   );
 }

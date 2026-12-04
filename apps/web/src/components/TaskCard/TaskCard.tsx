@@ -2,10 +2,17 @@ import type {
   EditTaskRequest,
   WorkspaceMemberResponse,
 } from "@kanban-board/contracts";
-import { type DragEvent, type FormEvent, useId, useState } from "react";
+import {
+  type DragEvent,
+  type FormEvent,
+  useContext,
+  useId,
+  useState,
+} from "react";
 import { ApiError } from "../../api/api-error";
 import type { PersistedTask, TaskStatus } from "../../domain/task";
 import { TaskDetailSelects } from "../SelectControl/TaskDetailSelects";
+import { TaskEditDraftsContext } from "./taskEditDrafts";
 import styles from "./TaskCard.module.css";
 
 interface TaskCardProps {
@@ -49,17 +56,37 @@ export function TaskCard({
   onDragStart,
   onDrop,
 }: TaskCardProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editBaseline, setEditBaseline] = useState(task);
-  const [isSaving, setIsSaving] = useState(false);
-  const [editError, setEditError] = useState<string>();
+  const editDrafts = useContext(TaskEditDraftsContext);
+  if (!editDrafts) {
+    throw new Error("TaskCard requires TaskEditDraftsContext.");
+  }
+
+  const { drafts, openDraft, updateDraft, discardDraft } = editDrafts;
+  const draft = drafts[task.id];
+  const isEditing = draft !== undefined;
+  const editBaseline = draft?.baseline ?? task;
+  const title = draft?.title ?? task.title;
+  const description = draft?.description ?? task.description ?? "";
+  const priority = draft?.priority ?? task.priority;
+  const assigneeId = draft?.assigneeId ?? task.assigneeId ?? "";
+  const isSaving = draft?.isSaving ?? false;
+  const editError = draft?.error;
+
+  const setTitle = (value: string) => updateDraft(task.id, { title: value });
+  const setDescription = (value: string) =>
+    updateDraft(task.id, { description: value });
+  const setPriority = (value: PersistedTask["priority"]) =>
+    updateDraft(task.id, { priority: value });
+  const setAssigneeId = (value: string) =>
+    updateDraft(task.id, { assigneeId: value });
+  const setIsSaving = (value: boolean) =>
+    updateDraft(task.id, { isSaving: value });
+  const setEditError = (value: string | undefined) =>
+    updateDraft(task.id, { error: value });
+
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
-  const [title, setTitle] = useState(task.title);
-  const [description, setDescription] = useState(task.description ?? "");
-  const [priority, setPriority] = useState(task.priority);
-  const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? "");
   const generatedId = useId();
   const pendingMessageId = `${generatedId}-pending`;
   const errorMessageId = `${generatedId}-error`;
@@ -116,7 +143,7 @@ export function TaskCard({
     }
 
     if (Object.keys(changes).length === 0) {
-      setIsEditing(false);
+      discardDraft(task.id);
       return;
     }
 
@@ -125,7 +152,7 @@ export function TaskCard({
 
     try {
       await onUpdateTask(task.id, { changes });
-      setIsEditing(false);
+      discardDraft(task.id);
     } catch (updateError) {
       setEditError(
         updateError instanceof ApiError && updateError.status === 409
@@ -177,15 +204,7 @@ export function TaskCard({
           type="button"
           className={styles.editButton}
           disabled={isPending || isSaving}
-          onClick={() => {
-            setTitle(task.title);
-            setEditBaseline(task);
-            setDescription(task.description ?? "");
-            setPriority(task.priority);
-            setAssigneeId(task.assigneeId ?? "");
-            setEditError(undefined);
-            setIsEditing(current => !current);
-          }}
+          onClick={() => (isEditing ? discardDraft(task.id) : openDraft(task))}
         >
           {isEditing ? "Close" : "Edit"}
         </button>
@@ -233,7 +252,7 @@ export function TaskCard({
             <button
               type="button"
               disabled={isSaving}
-              onClick={() => setIsEditing(false)}
+              onClick={() => discardDraft(task.id)}
             >
               Cancel
             </button>
@@ -314,7 +333,7 @@ export function TaskCard({
         className={styles.deleteButton}
         disabled={isPending || isSaving || isDeleting}
         onClick={() => {
-          setIsEditing(false);
+          discardDraft(task.id);
           setDeleteError(undefined);
           setIsConfirmingDelete(current => !current);
         }}
