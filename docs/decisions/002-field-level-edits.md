@@ -103,7 +103,8 @@ Field revisions answer a different question:
 has this particular field been explicitly written since the client
 observed it?
 
-Operation identity and durable retry outcomes will be added in Epic 3.
+Card moves use operation IDs and durable receipts for retry recovery.
+Field edits use per-field revision checks.
 
 ## Rollout
 

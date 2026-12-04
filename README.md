@@ -20,7 +20,9 @@ A production-deployed Kanban application demonstrating authenticated data access
 - User-scoped workspaces and boards
 - Create, edit, move, assign, prioritize, and delete tasks
 - Optimistic updates with rollback and inline failure states
-- Version-based conflict detection for concurrent mutations
+- Field revisions for concurrent edits and move revisions for card placement
+- Live board updates over SSE, with reconnect and snapshot catch-up
+- Safe move retries when a response is lost, plus recovery of drafts from deleted cards
 - Stable column keys across the database and API boundary
 - PostgreSQL persistence through Prisma migrations
 - Shared TypeScript API contracts
@@ -154,6 +156,22 @@ notifies the API when a board change commits.
 2. Move a card in the first window. It should move in the second without a reload.
 3. Set the second window offline in DevTools, move another card in the first,
    then bring the second back online. It should catch up after reconnecting.
+
+   ### Simulate a lost move response
+
+4. Open `http://localhost:5173/?demo=lost-move-response` and open the normal
+   board in a second tab.
+5. Move a card in the demo tab. The second tab sees the committed move, while
+   the demo tab shows **Retry move** after the original response and one
+   automatic retry response are hidden from the UI.
+6. Click **Retry move**. The prompt clears and both tabs agree on the
+   card’s position.
+7. In DevTools, compare the three `/placement` request payloads. They use
+   the same operation ID and the same move details. With no other moves
+   of that card, its move revision increases by exactly one.
+
+The simulator is available in the development build. Reload the demo URL
+to run it again.
 
 ## Verification
 

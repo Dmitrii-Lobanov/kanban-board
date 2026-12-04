@@ -312,6 +312,22 @@ Forbidden:
   board changes.
 - Convergence does not excuse violations of these rules.
 
+## Current implementation
+
+- SSE announces board revisions. A client behind the announced revision
+  fetches a fresh snapshot. After reconnect, the stream sends the current
+  revision so the client can catch up.
+- Card placement requests with an operation ID can replay a stored success.
+  The move, its receipt, and its board change entry commit together. Reusing
+  the same ID with a different payload is rejected.
+- After a remote deletion, an open draft can be copied, used to create a new
+  card, or discarded. Drafts are held in memory for the open page.
+- The board shows offline and reconnect warnings. The contract also calls
+  for blocking new mutations until catch-up completes. The warning alone
+  does not enforce that rule.
+- Move receipts currently have no expiry policy. The documented retention
+  window and expired-receipt recovery remain open.
+
 ## Evidence policy
 
 Each scenario will be marked as:
