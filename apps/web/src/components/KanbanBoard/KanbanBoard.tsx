@@ -250,7 +250,7 @@ function BoardContent({
 }
 
 export function KanbanBoard() {
-  const boardsQuery = useBoards();
+  const { boardsQuery, liveStatus } = useBoards();
 
   const board = boardsQuery.data?.[0];
   const initialTasks = useMemo<PersistedTask[]>(
@@ -315,6 +315,14 @@ export function KanbanBoard() {
           state consistency, optimistic updates, and concurrency.
         </p>
       </header>
+
+      {liveStatus !== "quiet" && (
+        <p className={styles.liveStatus} role="status">
+          {liveStatus === "reconnecting"
+            ? "Reconnecting to live updates. The board may be out of date."
+            : "Live updates are unavailable. Reload the board to try again."}
+        </p>
+      )}
 
       <BoardContent
         initialTasks={initialTasks}

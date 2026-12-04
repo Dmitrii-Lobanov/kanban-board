@@ -1,6 +1,6 @@
 import { useAuth } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ApiError } from "../../../api/api-error";
 import { getBoards, subscribeToBoardRevisions } from "../../../api/boards";
 
@@ -13,6 +13,10 @@ export function useBoards() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
   const queryClient = useQueryClient();
   const canLoadBoards = isLoaded && isSignedIn;
+
+  const [liveStatus, setLiveStatus] = useState<
+    "quiet" | "reconnecting" | "unavailable"
+  >("quiet");
 
   const boardsQuery = useQuery({
     queryKey: boardsQueryKey,
@@ -47,12 +51,22 @@ export function useBoards() {
           { throwOnError: true }
         );
       }
+
+      if (!controller.signal.aborted) {
+        setLiveStatus("quiet");
+      }
     };
 
     const connect = async () => {
       try {
         const token = await readToken();
-        if (!token || controller.signal.aborted) {
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        if (!token) {
+          setLiveStatus("unavailable");
           return;
         }
 
@@ -63,12 +77,19 @@ export function useBoards() {
           refreshIfBehind
         );
       } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+
         if (
           error instanceof ApiError &&
           [401, 403, 404].includes(error.status)
         ) {
+          setLiveStatus("unavailable");
           return;
         }
+
+        setLiveStatus("reconnecting");
       }
 
       if (!controller.signal.aborted) {
@@ -84,5 +105,5 @@ export function useBoards() {
     };
   }, [boardId, canLoadBoards, queryClient]);
 
-  return boardsQuery;
+  return { boardsQuery, liveStatus };
 }

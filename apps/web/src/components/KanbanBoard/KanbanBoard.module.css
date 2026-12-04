@@ -35,6 +35,17 @@
   line-height: 1.7;
 }
 
+.liveStatus {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #d8ddff;
+  border-radius: 0.65rem;
+  background: #f8faff;
+  color: #344054;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
 .recoveredDraft {
   display: grid;
   gap: 0.85rem;

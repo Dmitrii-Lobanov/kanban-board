@@ -277,6 +277,10 @@ describe("KanbanBoard", () => {
 
     await renderBoard();
 
+    expect(
+      await screen.findByText(/reconnecting to live updates/i)
+    ).toHaveAttribute("role", "status");
+
     await waitFor(
       () => {
         expect(
@@ -291,6 +295,9 @@ describe("KanbanBoard", () => {
     expect(mockedSubscribe).toHaveBeenCalledTimes(2);
     expect(mockedGetBoards).toHaveBeenCalledTimes(2);
     expect(mockedMoveTask).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(/reconnecting to live updates/i)
+    ).not.toBeInTheDocument();
   }, 10_000);
 
   it("refreshes the board when the SSE stream reports a newer revision", async () => {
