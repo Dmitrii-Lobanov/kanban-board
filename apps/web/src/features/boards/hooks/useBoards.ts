@@ -1,6 +1,11 @@
 import { useAuth } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ApiError } from "../../../api/api-error";
 import { getBoards, subscribeToBoardRevisions } from "../../../api/boards";
 
@@ -8,6 +13,20 @@ export const boardsQueryKey = ["boards"] as const;
 
 const streamEnabled =
   !import.meta.env.PROD || import.meta.env.VITE_BOARD_SSE === "true";
+
+function subscribeToNetworkStatus(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+function readNetworkStatus() {
+  return navigator.onLine;
+}
 
 export function useBoards() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -105,5 +124,13 @@ export function useBoards() {
     };
   }, [boardId, canLoadBoards, queryClient]);
 
-  return { boardsQuery, liveStatus };
+  const isOnline = useSyncExternalStore(
+    subscribeToNetworkStatus,
+    readNetworkStatus
+  );
+
+  return {
+    boardsQuery,
+    liveStatus: isOnline ? liveStatus : ("offline" as const),
+  };
 }
