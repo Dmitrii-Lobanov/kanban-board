@@ -196,34 +196,47 @@ function BoardContent({
           }
 
           return (
-            <section key={taskId} aria-label="Unsaved draft">
-              <p role="status">
-                {draft.baseline.title} was removed from the board. Your draft is
-                still available to copy.
-              </p>
-              <label>
+            <section
+              key={taskId}
+              className={styles.recoveredDraft}
+              aria-label="Unsaved draft"
+            >
+              <div>
+                <h2>Recovered draft</h2>
+                <p className={styles.draftNotice} role="status">
+                  <strong>{draft.baseline.title}</strong> was removed from the
+                  board. You can still copy your unsaved changes.
+                </p>
+              </div>
+
+              <label className={styles.draftField}>
                 Draft title
                 <input readOnly value={draft.title} />
               </label>
-              <label>
+
+              <label className={styles.draftField}>
                 Draft description
-                <textarea readOnly value={draft.description} />
+                <textarea readOnly rows={3} value={draft.description} />
               </label>
-              <p>
-                Priority: {draft.priority}. Assignee:{" "}
-                {members.find(member => member.id === draft.assigneeId)
-                  ?.displayName ||
-                  members.find(member => member.id === draft.assigneeId)
-                    ?.email ||
-                  draft.assigneeId ||
-                  "Unassigned"}
-              </p>
-              <button
-                type="button"
-                onClick={() => draftActions.discardDraft(taskId)}
-              >
-                Discard draft
-              </button>
+
+              <div className={styles.draftFooter}>
+                <p>
+                  <strong>Priority:</strong> {draft.priority} ·{" "}
+                  <strong>Assignee:</strong>{" "}
+                  {members.find(member => member.id === draft.assigneeId)
+                    ?.displayName ||
+                    members.find(member => member.id === draft.assigneeId)
+                      ?.email ||
+                    draft.assigneeId ||
+                    "Unassigned"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => draftActions.discardDraft(taskId)}
+                >
+                  Discard draft
+                </button>
+              </div>
             </section>
           );
         })}

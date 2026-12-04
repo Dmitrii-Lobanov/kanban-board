@@ -35,6 +35,98 @@
   line-height: 1.7;
 }
 
+.recoveredDraft {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+  padding: clamp(0.85rem, 2vw, 1.25rem);
+  border: 1px solid #d8ddff;
+  border-inline-start: 3px solid #6366f1;
+  border-radius: 0.85rem;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(17 24 39 / 5%);
+}
+
+.recoveredDraft h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.draftNotice {
+  margin: 0.35rem 0 0;
+  color: #475467;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.draftField {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: #475467;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.draftField :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cfd7e5;
+  border-radius: 0.5rem;
+  background: #f8faff;
+  color: #202939;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.draftField textarea {
+  resize: vertical;
+}
+
+.draftFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.draftFooter p {
+  margin: 0;
+  color: #475467;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.draftFooter button {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #d0d5dd;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.draftFooter button:hover {
+  border-color: #98a2b3;
+  background: #f9fafb;
+}
+
+.draftField :is(input, textarea):focus-visible,
+.draftFooter button:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(18rem, 1fr));
