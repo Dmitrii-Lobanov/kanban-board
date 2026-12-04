@@ -89,6 +89,32 @@
   resize: vertical;
 }
 
+.draftForm {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.draftActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.draftField select {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cfd7e5;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #202939;
+  font: inherit;
+}
+
+.draftFooter button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .draftFooter {
   display: flex;
   flex-wrap: wrap;

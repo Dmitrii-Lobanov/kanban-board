@@ -8,12 +8,13 @@ import { useDeleteTaskMutation } from "../../hooks/useDeleteTaskMutation";
 import { useTaskStatusMutation } from "../../hooks/useTaskStatusMutation";
 import { useUpdateTaskMutation } from "../../hooks/useUpdateTaskMutation";
 import { KanbanBoardColumn } from "../KanbanBoardColumn";
-import styles from "./KanbanBoard.module.css";
 import {
   TaskEditDraftsContext,
   type TaskEditDraft,
 } from "../TaskCard/taskEditDrafts";
 import { TaskFilters } from "../TaskFilters";
+import { RecoveredDraft } from "./RecoveredDraft";
+import styles from "./KanbanBoard.module.css";
 
 interface ColumnConfiguration {
   status: TaskStatus;
@@ -196,48 +197,19 @@ function BoardContent({
           }
 
           return (
-            <section
+            <RecoveredDraft
               key={taskId}
-              className={styles.recoveredDraft}
-              aria-label="Unsaved draft"
-            >
-              <div>
-                <h2>Recovered draft</h2>
-                <p className={styles.draftNotice} role="status">
-                  <strong>{draft.baseline.title}</strong> was removed from the
-                  board. You can still copy your unsaved changes.
-                </p>
-              </div>
-
-              <label className={styles.draftField}>
-                Draft title
-                <input readOnly value={draft.title} />
-              </label>
-
-              <label className={styles.draftField}>
-                Draft description
-                <textarea readOnly rows={3} value={draft.description} />
-              </label>
-
-              <div className={styles.draftFooter}>
-                <p>
-                  <strong>Priority:</strong> {draft.priority} ·{" "}
-                  <strong>Assignee:</strong>{" "}
-                  {members.find(member => member.id === draft.assigneeId)
-                    ?.displayName ||
-                    members.find(member => member.id === draft.assigneeId)
-                      ?.email ||
-                    draft.assigneeId ||
-                    "Unassigned"}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => draftActions.discardDraft(taskId)}
-                >
-                  Discard draft
-                </button>
-              </div>
-            </section>
+              draft={draft}
+              members={members}
+              columns={columns.map(column => ({
+                id: columnIdsByStatus[column.status],
+                title: column.title,
+              }))}
+              onCreate={async request => {
+                await createTaskMutation.mutateAsync(request);
+              }}
+              onDiscard={() => draftActions.discardDraft(taskId)}
+            />
           );
         })}
 
