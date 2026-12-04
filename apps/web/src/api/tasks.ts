@@ -7,6 +7,7 @@ import type {
 } from "@kanban-board/contracts";
 import { parseTaskResponse } from "./boards";
 import { apiRequest } from "./client";
+import { holdFirstMoveResponse } from "./lateMoveDemo";
 
 const simulateLostMoveResponse =
   import.meta.env.DEV &&
@@ -68,6 +69,8 @@ export async function moveTask(
       throw new TypeError("Demo: move response lost after commit.");
     }
   }
+
+  await holdFirstMoveResponse();
 
   return task;
 }

@@ -14,6 +14,10 @@ import {
 } from "../TaskCard/taskEditDrafts";
 import { TaskFilters } from "../TaskFilters";
 import { RecoveredDraft } from "./RecoveredDraft";
+import {
+  lateMoveDemoEnabled,
+  releaseLateMoveResponse,
+} from "../../api/lateMoveDemo";
 import styles from "./KanbanBoard.module.css";
 
 interface ColumnConfiguration {
@@ -157,6 +161,15 @@ function BoardContent({
   return (
     <>
       <TaskEditDraftsContext.Provider value={draftActions}>
+        {lateMoveDemoEnabled && pendingTaskIds.size > 0 && (
+          <div className={styles.liveStatus}>
+            <span>Demo: release after the other tab moves this card.</span>{" "}
+            <button type="button" onClick={releaseLateMoveResponse}>
+              Release move response
+            </button>
+          </div>
+        )}
+
         <TaskFilters
           searchQuery={searchQuery}
           assigneeFilter={assigneeFilter}
