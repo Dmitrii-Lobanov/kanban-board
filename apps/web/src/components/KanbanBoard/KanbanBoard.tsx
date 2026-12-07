@@ -264,9 +264,8 @@ function BoardContent({
 
 export function KanbanBoard() {
   const disconnectDemoEnabled =
-    import.meta.env.DEV &&
     new URLSearchParams(window.location.search).get("demo") ===
-      "disconnect-stream";
+    "disconnect-stream";
   const [streamPaused, setStreamPaused] = useState(false);
   const { boardsQuery, liveStatus } = useBoards(
     streamPaused,

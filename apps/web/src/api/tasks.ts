@@ -10,9 +10,8 @@ import { apiRequest } from "./client";
 import { holdFirstMoveResponse } from "./lateMoveDemo";
 
 const simulateLostMoveResponse =
-  import.meta.env.DEV &&
   new URLSearchParams(window.location.search).get("demo") ===
-    "lost-move-response";
+  "lost-move-response";
 
 let simulatedMoveId: string | undefined;
 let hiddenMoveResponses = 0;

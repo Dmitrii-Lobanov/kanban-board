@@ -1,7 +1,6 @@
 export const lateMoveDemoEnabled =
-  import.meta.env.DEV &&
   new URLSearchParams(window.location.search).get("demo") ===
-    "late-move-response";
+  "late-move-response";
 
 let release: (() => void) | undefined;
 let heldOneResponse = false;
