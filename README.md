@@ -2,6 +2,12 @@
 
 A production-deployed Kanban application demonstrating authenticated data access, optimistic UI, rollback, concurrency control, relational persistence, and automated testing.
 
+## Demo
+
+[![Watch the 1-minute Kanban sync demo on YouTube](https://img.youtube.com/vi/aviKU0_KtLk/hqdefault.jpg)](https://youtu.be/aviKU0_KtLk)
+
+See how the board handles a lost reply, a late response, and missed live updates across two tabs.
+
 ## Live demo
 
 - Web: https://kanban-board-psi-taupe.vercel.app
