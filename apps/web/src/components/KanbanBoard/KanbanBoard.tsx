@@ -263,7 +263,15 @@ function BoardContent({
 }
 
 export function KanbanBoard() {
-  const { boardsQuery, liveStatus } = useBoards();
+  const disconnectDemoEnabled =
+    import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).get("demo") ===
+      "disconnect-stream";
+  const [streamPaused, setStreamPaused] = useState(false);
+  const { boardsQuery, liveStatus } = useBoards(
+    streamPaused,
+    disconnectDemoEnabled
+  );
 
   const board = boardsQuery.data?.[0];
   const initialTasks = useMemo<PersistedTask[]>(
@@ -328,6 +336,22 @@ export function KanbanBoard() {
           state consistency, optimistic updates, and concurrency.
         </p>
       </header>
+
+      {disconnectDemoEnabled && (
+        <div className={styles.liveStatus}>
+          <span role="status">
+            {streamPaused
+              ? "Live updates paused. The board may be out of date."
+              : "Live updates demo."}
+          </span>{" "}
+          <button
+            type="button"
+            onClick={() => setStreamPaused(paused => !paused)}
+          >
+            {streamPaused ? "Resume live updates" : "Pause live updates"}
+          </button>
+        </div>
+      )}
 
       {liveStatus !== "quiet" && (
         <p className={styles.liveStatus} data-state={liveStatus} role="status">

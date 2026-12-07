@@ -28,7 +28,7 @@ function readNetworkStatus() {
   return navigator.onLine;
 }
 
-export function useBoards() {
+export function useBoards(streamPaused = false, disconnectDemoEnabled = false) {
   const { getToken, isLoaded, isSignedIn } = useAuth();
   const queryClient = useQueryClient();
   const canLoadBoards = isLoaded && isSignedIn;
@@ -41,12 +41,13 @@ export function useBoards() {
     queryKey: boardsQueryKey,
     queryFn: async () => getBoards(await getToken()),
     enabled: canLoadBoards,
+    refetchOnWindowFocus: disconnectDemoEnabled ? false : undefined,
   });
   const boardId = boardsQuery.data?.[0]?.id;
   const readToken = useEffectEvent(() => getToken());
 
   useEffect(() => {
-    if (!streamEnabled || !canLoadBoards || !boardId) {
+    if (!streamEnabled || !canLoadBoards || !boardId || streamPaused) {
       return;
     }
 
@@ -122,7 +123,7 @@ export function useBoards() {
       controller.abort();
       clearTimeout(retry);
     };
-  }, [boardId, canLoadBoards, queryClient]);
+  }, [boardId, canLoadBoards, queryClient, streamPaused]);
 
   const isOnline = useSyncExternalStore(
     subscribeToNetworkStatus,
