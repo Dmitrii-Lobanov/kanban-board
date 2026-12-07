@@ -157,21 +157,45 @@ notifies the API when a board change commits.
 3. Set the second window offline in DevTools, move another card in the first,
    then bring the second back online. It should catch up after reconnecting.
 
-   ### Simulate a lost move response
+### Reproduce synchronization failures locally
 
-4. Open `http://localhost:5173/?demo=lost-move-response` and open the normal
-   board in a second tab.
-5. Move a card in the demo tab. The second tab sees the committed move, while
-   the demo tab shows **Retry move** after the original response and one
+Use the Vite development server and open the same board in two signed-in
+tabs. Open the scenario URL in tab A and the regular board at
+`http://localhost:5173/` in tab B. Use a test card for each scenario.
+
+#### Lost move response
+
+1. Open `http://localhost:5173/?demo=lost-move-response` in tab A.
+2. Move the test card in tab A. Tab B should show the committed move.
+   Tab A should show **Retry move** after the original response and one
    automatic retry response are hidden from the UI.
-6. Click **Retry move**. The prompt clears and both tabs agree on the
-   card’s position.
-7. In DevTools, compare the three `/placement` request payloads. They use
-   the same operation ID and the same move details. With no other moves
-   of that card, its move revision increases by exactly one.
+3. Click **Retry move** in tab A. The prompt should clear and both tabs
+   should show the card in the same column.
+4. In DevTools, compare the three `/placement` request payloads. They
+   should carry the same operation ID and move details. With no other
+   moves of that card, its move revision should increase by exactly one.
 
-The simulator is available in the development build. Reload the demo URL
-to run it again.
+#### Late move response
+
+1. Open `http://localhost:5173/?demo=late-move-response` in tab A.
+2. In tab A, move the test card from Todo to In Progress. Leave
+   **Release move response** untouched.
+3. Wait for the card to reach In Progress in tab B. In tab B, move it
+   to Done and wait for that move to finish.
+4. In tab A, click **Release move response**. The card should end up in
+   Done in both tabs. The older response should never be applied over
+   a newer board snapshot already received by tab A.
+
+#### Catch-up after pausing live updates
+
+1. Open `http://localhost:5173/?demo=disconnect-stream` in tab A.
+2. Click **Pause live updates** in tab A, then move the test card in tab B.
+3. Return to tab A. The warning should be visible, and the card should
+   still be in its original column.
+4. Click **Resume live updates**. Tab A should show the card in the new
+   column without a page reload.
+
+Reload the scenario URL to run it again.
 
 ## Verification
 
