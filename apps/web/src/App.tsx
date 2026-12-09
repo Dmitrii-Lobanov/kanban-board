@@ -8,9 +8,17 @@ import {
 } from "@clerk/react";
 import { KanbanBoard } from "./components/KanbanBoard";
 import { QueryProvider } from "./providers/query-provider";
+import { publicDemo } from "./providers/board-auth";
 import "./App.css";
 
 function App() {
+  const board = (
+    <QueryProvider>
+      <KanbanBoard />
+    </QueryProvider>
+  );
+  if (publicDemo) return board;
+
   return (
     <>
       <ClerkLoading>
@@ -83,9 +91,7 @@ function App() {
 
         <Show when="signed-in">
           <UserButton />
-          <QueryProvider>
-            <KanbanBoard />
-          </QueryProvider>
+          {board}
         </Show>
       </ClerkLoaded>
     </>

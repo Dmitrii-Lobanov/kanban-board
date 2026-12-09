@@ -1,5 +1,5 @@
 import type { DeleteTaskRequest } from "@kanban-board/contracts";
-import { useAuth } from "@clerk/react";
+import { useBoardAuth } from "../providers/board-auth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../api/api-error";
@@ -12,7 +12,7 @@ type DeleteTaskVariables = {
 };
 
 export function useDeleteTaskMutation() {
-  const { getToken } = useAuth();
+  const { getToken } = useBoardAuth();
   const queryClient = useQueryClient();
 
   return useMutation({

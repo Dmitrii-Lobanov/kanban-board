@@ -1,5 +1,5 @@
 import type { PlaceTaskRequest } from "@kanban-board/contracts";
-import { useAuth } from "@clerk/react";
+import { useBoardAuth } from "../providers/board-auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { ApiError } from "../api/api-error";
@@ -39,7 +39,7 @@ export function useTaskStatusMutation(
   initialTasks: PersistedTask[],
   columnIdsByStatus: Record<TaskStatus, string>
 ): UseTaskStatusMutationResult {
-  const { getToken } = useAuth();
+  const { getToken } = useBoardAuth();
   const queryClient = useQueryClient();
   const [confirmedTasks, setConfirmedTasks] =
     useState<PersistedTask[]>(initialTasks);

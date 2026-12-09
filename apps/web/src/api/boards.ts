@@ -173,7 +173,7 @@ export async function getBoards(token?: string | null): Promise<BoardDto[]> {
 
 export async function subscribeToBoardRevisions(
   boardId: string,
-  token: string,
+  token: string | null,
   signal: AbortSignal,
   onRevision: (revision: number) => Promise<void>
 ): Promise<void> {
@@ -182,7 +182,7 @@ export async function subscribeToBoardRevisions(
     {
       headers: {
         Accept: "text/event-stream",
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       signal,
     }

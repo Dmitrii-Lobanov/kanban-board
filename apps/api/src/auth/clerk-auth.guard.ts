@@ -29,6 +29,18 @@ export class ClerkAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (process.env.VITE_PUBLIC_DEMO === 'true') {
+      const guest = await this.prisma.user.upsert({
+        where: { clerkId: 'public-demo-guest' },
+        update: {},
+        create: { clerkId: 'public-demo-guest', displayName: 'Demo guest' },
+        select: { id: true },
+      });
+      await this.onboarding.ensureStarterWorkspace(guest.id);
+      request.auth = { userId: guest.id, clerkUserId: 'public-demo-guest' };
+      return true;
+    }
+
     const token = this.readBearerToken(request.headers.authorization);
     const secretKey = process.env.CLERK_SECRET_KEY;
 

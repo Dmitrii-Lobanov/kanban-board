@@ -1,12 +1,12 @@
 import type { CreateTaskRequest } from "@kanban-board/contracts";
-import { useAuth } from "@clerk/react";
+import { useBoardAuth } from "../providers/board-auth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createTask } from "../api/tasks";
 import { boardsQueryKey } from "../features/boards/hooks/useBoards";
 
 export function useCreateTaskMutation() {
-  const { getToken } = useAuth();
+  const { getToken } = useBoardAuth();
   const queryClient = useQueryClient();
 
   return useMutation({

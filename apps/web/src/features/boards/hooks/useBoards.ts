@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/react";
+import { publicDemo, useBoardAuth } from "../../../providers/board-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
@@ -29,7 +29,7 @@ function readNetworkStatus() {
 }
 
 export function useBoards(streamPaused = false, disconnectDemoEnabled = false) {
-  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useBoardAuth();
   const queryClient = useQueryClient();
   const canLoadBoards = isLoaded && isSignedIn;
 
@@ -85,7 +85,7 @@ export function useBoards(streamPaused = false, disconnectDemoEnabled = false) {
           return;
         }
 
-        if (!token) {
+        if (!token && !publicDemo) {
           setLiveStatus("unavailable");
           return;
         }
