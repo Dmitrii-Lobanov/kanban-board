@@ -1,6 +1,7 @@
 # Decision 002: Field-level edit preconditions
 
-Status: selected request design; not yet implemented by the API.
+Status: The API and web editor use field-level preconditions. The saved-value
+comparison and explicit retry flow are planned.
 
 ## Request semantics
 
@@ -86,13 +87,18 @@ A monotonically increasing revision detects them.
 
 ## Client responsibility
 
-The draft retains the revisions from its editing baseline.
+The draft keeps the field revisions from the snapshot captured when editing
+began. Live refreshes update the confirmed board while preserving those draft
+preconditions.
 
-Receiving a server refresh must not silently replace those revisions.
-Otherwise stale input could overwrite changes the user never reviewed.
+The planned description conflict UI compares the retained draft with the saved
+description and revision returned on HTTP 409. The server includes those
+details only when the requesting actor can still edit the card.
 
-Explicit conflict resolution creates a new attempt using the reviewed
-current state.
+Accepting the saved description drops that field from the pending patch and
+preserves unrelated changes. Revising and retrying uses the specific revision
+shown to the user. If another write has advanced that revision, the retry
+conflicts again and the editor presents the newer saved value.
 
 ## Relationship to other versions
 

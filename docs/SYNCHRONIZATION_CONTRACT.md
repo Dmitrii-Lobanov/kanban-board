@@ -9,8 +9,28 @@ Status: proposed requirements; not yet proven by tests.
 - Temporary network disconnections.
 - One backend instance and PostgreSQL.
 - Pending operations and drafts survive disconnection within an open page.
-- Persistence across page reloads or browser restarts is out of scope.
+- Persistence of unsaved drafts and pending operations across page reloads or
+  browser restarts is out of scope.
 - Rich-text collaboration and multi-region infrastructure are out of scope.
+
+## Planned demo workspace contract
+
+- A signed-out visitor opens a private board with five starter cards.
+- The browser shares one workspace credential across tabs in the same profile.
+  Concurrent first opens agree on that credential before bootstrapping. Refresh
+  and new tabs recover the existing board while browser storage is retained.
+- The API resolves the credential to a specific demo workspace and an allowed
+  actor in that workspace. Existing membership checks apply to reads, live
+  streams, and mutations. Another visitor's credential grants access only to
+  their own demo workspace. Real accounts continue to authenticate with Clerk.
+- Workspace creation and seeding commit in one transaction. Concurrent requests
+  for the same workspace converge on the committed workspace. Retries preserve
+  existing edits and deletions.
+- Alice and Bob have distinct user IDs within the same demo workspace. Each tab
+  keeps its own actor selection. Switching actors reconnects only the current tab
+  under the selected identity.
+- The existing lost-reply, late-response, and reconnect links use the same
+  private board as the ordinary demo URL in that browser profile.
 
 ## Definitions
 
@@ -44,34 +64,28 @@ Forbidden:
 
 ## S2 — Edit different fields concurrently
 
-Given both clients observed the same card,
-when Alice changes its title and Bob changes its priority:
+Alice and Bob open the same card from the same board snapshot. Alice edits its
+description while Bob changes its priority.
 
-- Both changes can commit if their respective preconditions remain valid.
-- The final card contains Alice's title and Bob's priority.
-- Unchanged form fields are not implicitly written.
-
-Forbidden:
-
-- One edit silently restores the other field's old value.
-- An unrelated field change alone causes a conflict.
+- Each request includes only the changed field and its expected revision.
+- Both saves succeed in either order while their field preconditions hold.
+- A live refresh preserves the open draft and its original field revisions.
+- After catch-up, both tabs display Alice's description and Bob's priority.
 
 ## S3 — Edit the same field concurrently
 
-Given both clients edit the title from the same baseline:
+Alice and Bob edit the description from the same baseline. Bob saves first.
 
-- The first valid write accepted in the server's serialized order wins.
-- The competing stale write is rejected as a conflict.
-- The losing client retains its proposed title.
-- The UI presents the current value and the rejected draft.
-- Reapplying the draft requires an explicit user action and fresh
-  preconditions; that attempt can conflict again.
-
-Forbidden:
-
-- Automatic overwrite of the winning value.
-- Silent replacement of the draft's baseline during refresh.
-- Loss of rejected input while the page remains open.
+- Alice's stale save returns HTTP 409. The patch is rejected in full.
+- If Alice still has write access to the card, the conflict response includes
+  the saved description and its revision. The editor shows that value alongside
+  Alice's retained draft.
+- Alice can accept the saved description while keeping other edits in her form.
+  Accepting the saved text discards her proposed description change.
+- Alice can revise her draft and explicitly retry against the exact revision
+  displayed for review. A live refresh cannot advance that retry revision.
+- If Bob saves again before the retry, Alice receives a new conflict. The editor
+  keeps her draft and updates the comparison to Bob's newer saved description.
 
 ## S4 — Move cards concurrently
 
@@ -314,6 +328,13 @@ Forbidden:
 
 ## Current implementation
 
+- The field-edit API applies a patch only when every submitted field revision
+  matches. Independent field edits can both succeed.
+- An open editor keeps its draft and original field revisions when a board
+  snapshot refreshes. After a conflict it shows a generic error and retains the
+  draft. The saved-value comparison and in-place retry are planned.
+- The current public demo uses a shared guest identity. Private demo workspaces
+  and per-tab actors are planned.
 - SSE announces board revisions. A client behind the announced revision
   fetches a fresh snapshot. After reconnect, the stream sends the current
   revision so the client can catch up.

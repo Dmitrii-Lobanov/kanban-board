@@ -347,6 +347,62 @@ Portfolio polish
 
 ---
 
+# Planned evolution — Private demo workspaces and concurrent editing
+
+The deployed app should open a private, seeded workspace for a signed-out visitor.
+A reviewer can open two tabs on that board, act as Alice and Bob, and exercise
+independent edits and same-description conflicts. Real accounts continue to use
+Clerk. Card activity history is deferred.
+
+## Epic 1 — Private seeded demo boards
+
+1. **Provision a workspace and seed it in one transaction.** Create one demo
+   member, one board, three columns, and five cards. Repeated and concurrent
+   initialization with the same workspace key returns the same board and card
+   IDs.
+2. **Authenticate demo requests.** Resolve a demo credential to the member of its
+   workspace. A credential for another workspace cannot read the board, open its
+   live stream, or mutate its cards.
+3. **Open the board for signed-out visitors.** Share one workspace credential
+   across tabs in the same browser profile. Two simultaneous first opens
+   converge on the same board. Refresh preserves edits and deletions. A separate
+   browser profile opens a different board with five starter cards.
+4. **Verify the synchronization demos.** Run the lost-reply, late-response, and
+   reconnect links against a private board and check the documented outcomes.
+
+## Epic 2 — Alice and Bob in separate tabs
+
+1. **Add a second demo actor.** Alice and Bob resolve to distinct users with
+   write access to the same workspace. An existing demo board gains the second
+   actor without rerunning card seeding.
+2. **Add a per-tab actor picker.** Each tab retains its selection on refresh.
+   Switching actors reconnects that tab under the selected identity. The other
+   tab keeps its identity and open draft. Clerk sign-in still opens the real
+   user's workspace.
+
+## Epic 3 — Independent edits on one card
+
+1. **Verify the API contract.** From the same starting snapshot, Alice saves a
+   description change and Bob saves a priority change. Both saves succeed in
+   either order, and both values persist.
+2. **Verify the live two-tab flow.** Keep Alice's description draft open while
+   Bob saves priority. Alice's draft survives the live update. After Alice saves,
+   both tabs display the new description and priority.
+
+## Epic 4 — Same-description conflict resolution
+
+1. **Return the saved description and its revision on conflict.** Bob saves
+   first. Alice's stale request returns HTTP 409 and the saved description.
+   Her rejected request leaves the card unchanged.
+2. **Show both versions and allow Alice to accept the saved text.** The editor
+   keeps Alice's draft visible alongside the saved description. Accepting the
+   saved description preserves any unrelated edits in her form.
+3. **Allow Alice to revise and retry.** The retry uses the description revision
+   Alice reviewed. It succeeds if that revision is still current. If Bob saves
+   again before the retry, the editor keeps her draft and shows his newer text.
+
+---
+
 # Future Enhancements
 
 - WebSockets

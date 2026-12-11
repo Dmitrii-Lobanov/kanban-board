@@ -20,6 +20,10 @@ See how the board handles a lost reply, a late response, and missed live updates
 > while this portfolio deployment uses a Vercel-provided `*.vercel.app` domain.
 > Development-instance limits are acceptable for this demonstration.
 
+The [private demo workspace roadmap](docs/KANBAN_IMPLEMENTATION_PLAN.md#planned-evolution--private-demo-workspaces-and-concurrent-editing)
+describes the planned signed-out experience and the Alice/Bob concurrent edit
+scenarios.
+
 ## What it demonstrates
 
 - Clerk sign-up, sign-in, and protected API requests
